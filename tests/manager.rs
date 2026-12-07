@@ -299,3 +299,27 @@ fn config_reads_the_environment_like_the_php_package() {
     );
     assert!(couriers.settings().books_by_hand("jnt"));
 }
+
+#[tokio::test]
+async fn a_carrier_without_an_adapter_yet_is_booked_by_hand_and_still_quoted() {
+    let couriers = Couriers::new(
+        Config::default()
+            .carrier("smsa", json!({"by_hand": true}))
+            .rate_card(
+                "smsa",
+                json!({"type": "zone", "rates": {"1": 50}, "zones": {"cairo": "1"}}),
+            ),
+    );
+    let smsa = couriers.carrier("smsa").unwrap();
+    let parcel = couriers_eg::Parcel {
+        governorate: Some(couriers_eg::Governorate::Cairo),
+        ..Default::default()
+    };
+
+    let quote = smsa.quote(&parcel).await.unwrap().remove(0);
+    let error = smsa.track("S1", None).await.unwrap_err();
+
+    assert_eq!(quote.total().unwrap().minor, 5000);
+    assert_eq!(error.code, ErrorCode::CarrierByHand);
+    assert!(couriers.supports("smsa") && couriers.names().contains(&"smsa".to_string()));
+}

@@ -36,8 +36,9 @@ struct Inner {
 /// The entry point: builds a carrier's adapter with the settings of the environment it should run
 /// in, routes parcels between carriers and handles webhooks.
 ///
-/// - a built-in carrier (`bosta`, `jnt`, `sideup`, `fincart`) gets its adapter, or the manual adapter
-///   when its settings say `by_hand` (no API calls, still quoted from its rate card);
+/// - a built-in carrier (`bosta`, `jnt`, `sideup`, `fincart`) gets its adapter;
+/// - any carrier whose settings say `by_hand` gets the manual adapter (no API calls, still quoted
+///   from its rate card): the way to book carriers this crate has no adapter for yet;
 /// - a carrier configured with `"driver": "config"` gets [`ConfigurableProvider`];
 /// - a carrier you registered with [`Couriers::extend`] gets your factory's adapter.
 ///
@@ -198,10 +199,11 @@ impl Couriers {
         if built_in.is_none() && self.is_config_only(name) {
             return Ok(Arc::new(ConfigurableProvider::new(ctx)));
         }
-        let built_in = built_in.ok_or_else(|| CarrierError::unknown_carrier(name))?;
+        // booked by hand: a built-in carrier, or any other one you have a contract (rate card) with
         if self.inner.settings.books_by_hand(name) {
             return Ok(Arc::new(ManualProvider::new(ctx)));
         }
+        let built_in = built_in.ok_or_else(|| CarrierError::unknown_carrier(name))?;
         Ok(match built_in {
             Carrier::Bosta => Arc::new(BostaProvider::new(ctx)),
             Carrier::Jnt => Arc::new(JntProvider::new(ctx)),
@@ -227,7 +229,10 @@ impl Couriers {
 
     /// Whether [`Couriers::carrier`] can build this carrier.
     pub fn supports(&self, name: &str) -> bool {
-        self.factory(name).is_some() || Carrier::parse(name).is_some() || self.is_config_only(name)
+        self.factory(name).is_some()
+            || Carrier::parse(name).is_some()
+            || self.is_config_only(name)
+            || self.inner.settings.books_by_hand(name)
     }
 
     /// Every carrier this manager can build.
@@ -244,13 +249,13 @@ impl Couriers {
             .keys()
             .cloned()
             .collect();
-        for name in custom.into_iter().chain(
-            self.inner
-                .settings
-                .carriers()
+        for name in
+            custom
                 .into_iter()
-                .filter(|name| self.is_config_only(name)),
-        ) {
+                .chain(self.inner.settings.carriers().into_iter().filter(|name| {
+                    self.is_config_only(name) || self.inner.settings.books_by_hand(name)
+                }))
+        {
             if !names.contains(&name) {
                 names.push(name);
             }

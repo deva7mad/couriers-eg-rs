@@ -94,7 +94,7 @@ const STATUS_MAP: &[(&str, TrackingStatus)] = &[
 /// TODO(fincart): the areas list gives `name_en` and `label_en` (they differ); the create examples
 /// don't say which one `area` takes. `name_en` is sent: confirm with Fincart.
 /// TODO(fincart): the docs' `Authorization` is the bare token everywhere except the
-/// set-default-location page ("<publicKey>:<signature>:<nonce>"); the bare token is used here.
+/// set-default-location page (`<publicKey>:<signature>:<nonce>`); the bare token is used here.
 pub struct FincartProvider {
     ctx: CarrierContext,
 }
