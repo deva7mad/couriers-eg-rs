@@ -3,7 +3,9 @@
 
 use std::sync::{Arc, Mutex};
 
-use couriers_eg::{CarrierCall, Config, Couriers, Governorate, Money, Parcel, ParcelSize, ShipmentKind};
+use couriers_eg::{
+    CarrierCall, Config, Couriers, Governorate, Money, Parcel, ParcelSize, ShipmentKind,
+};
 use serde_json::Value;
 
 /// The rate cards the pricing tests run against (same numbers as the PHP package's fixture).
@@ -60,7 +62,10 @@ impl ParcelSpec {
 
 /// Lines as the PHP tests write them.
 pub fn lines(pairs: &[(&str, i64)]) -> Vec<(String, i64)> {
-    pairs.iter().map(|(name, minor)| (name.to_string(), *minor)).collect()
+    pairs
+        .iter()
+        .map(|(name, minor)| (name.to_string(), *minor))
+        .collect()
 }
 
 /// A manager that records every carrier call.
@@ -93,7 +98,10 @@ fn decode(text: &str) -> String {
         match bytes[i] {
             b'+' => out.push(b' '),
             b'%' if i + 2 < bytes.len() => {
-                out.push(u8::from_str_radix(std::str::from_utf8(&bytes[i + 1..i + 3]).unwrap(), 16).unwrap());
+                out.push(
+                    u8::from_str_radix(std::str::from_utf8(&bytes[i + 1..i + 3]).unwrap(), 16)
+                        .unwrap(),
+                );
                 i += 2;
             }
             byte => out.push(byte),

@@ -85,12 +85,27 @@ impl JntProvider {
 
     fn business(&self) -> Result<Vec<(&'static str, Value)>> {
         let code = self.ctx.setting("customer_code")?;
-        let cipher = md5_hex(&format!("{}{PASSWORD_SALT}", self.ctx.setting("customer_password")?)).to_uppercase();
-        let digest = md5_base64(&format!("{code}{cipher}{}", self.ctx.setting("private_key")?));
-        Ok(vec![("customerCode", json!(code)), ("digest", json!(digest))])
+        let cipher = md5_hex(&format!(
+            "{}{PASSWORD_SALT}",
+            self.ctx.setting("customer_password")?
+        ))
+        .to_uppercase();
+        let digest = md5_base64(&format!(
+            "{code}{cipher}{}",
+            self.ctx.setting("private_key")?
+        ));
+        Ok(vec![
+            ("customerCode", json!(code)),
+            ("digest", json!(digest)),
+        ])
     }
 
-    async fn call(&self, operation: &str, path: &str, biz: Map<String, Value>) -> Result<CarrierResponse> {
+    async fn call(
+        &self,
+        operation: &str,
+        path: &str,
+        biz: Map<String, Value>,
+    ) -> Result<CarrierResponse> {
         let filtered = json::filter_object(biz.clone(), json::not_null);
         let content = filtered.to_string();
         let private_key = self.ctx.setting("private_key")?;
@@ -119,11 +134,17 @@ impl JntProvider {
             .or_else(|| scan.get("scanType").filter(|v| !v.is_null()))
             .map(json::to_text)
             .unwrap_or_default();
-        let scan_time = scan.get("scanTime").filter(|v| !v.is_null()).map(json::to_text);
+        let scan_time = scan
+            .get("scanTime")
+            .filter(|v| !v.is_null())
+            .map(json::to_text);
         let status = self.ctx.map_status(&code, STATUS_MAP, None);
         TrackingUpdate {
             occurred_at: scan_time.as_deref().and_then(parse_time),
-            event_key: Some(format!("{bill_code}:{code}:{}", scan_time.clone().unwrap_or_default())),
+            event_key: Some(format!(
+                "{bill_code}:{code}:{}",
+                scan_time.clone().unwrap_or_default()
+            )),
             note: scan
                 .get("probleDescription")
                 .filter(|v| !v.is_null())
@@ -155,11 +176,23 @@ impl ShippingProvider for JntProvider {
         let receiver = object(vec![
             ("name", json!(request.receiver_name)),
             ("mobile", json!(request.receiver_phone)),
-            ("phone", json!(request.receiver_second_phone.as_ref().unwrap_or(&request.receiver_phone))),
+            (
+                "phone",
+                json!(request
+                    .receiver_second_phone
+                    .as_ref()
+                    .unwrap_or(&request.receiver_phone)),
+            ),
             ("countryCode", json!("EGY")),
             ("prov", json!(request.city)),
-            ("city", json!(request.area.as_ref().unwrap_or(&request.city))),
-            ("area", json!(request.area.as_ref().unwrap_or(&request.city))),
+            (
+                "city",
+                json!(request.area.as_ref().unwrap_or(&request.city)),
+            ),
+            (
+                "area",
+                json!(request.area.as_ref().unwrap_or(&request.city)),
+            ),
             ("street", json!(request.address_line)),
             ("building", json!(request.building)),
             ("floor", json!(request.floor)),
@@ -167,7 +200,12 @@ impl ShippingProvider for JntProvider {
             ("longitude", json!(request.longitude)),
             ("latitude", json!(request.latitude)),
         ]);
-        let sender = self.ctx.settings.get("sender").cloned().unwrap_or(Value::Null);
+        let sender = self
+            .ctx
+            .settings
+            .get("sender")
+            .cloned()
+            .unwrap_or(Value::Null);
         let from_sender = |key: &str| sender.get(key).cloned().unwrap_or(Value::Null);
         let sender = object(vec![
             ("name", from_sender("name")),
@@ -179,17 +217,29 @@ impl ShippingProvider for JntProvider {
             ("area", from_sender("area")),
             ("street", from_sender("address")),
         ]);
-        let goods = if request.fragile { FRAGILE_GOODS } else { "ITN6" };
+        let goods = if request.fragile {
+            FRAGILE_GOODS
+        } else {
+            "ITN6"
+        };
         let weight = match request.weight_grams {
             Some(grams) if grams > 0 => json::round2(f64::from(grams) / 1000.0),
-            _ => json!(json::to_f64(Some(&json!(self.ctx.setting("default_weight")?)))),
+            _ => json!(json::to_f64(Some(&json!(self
+                .ctx
+                .setting("default_weight")?)))),
         };
 
         let mut biz = self.business()?;
         biz.extend([
             ("txlogisticId", json!(request.reference)),
             // required ("Pay type error" without it). PP_PM: the merchant settles freight monthly with J&T (setting `pay_type`)
-            ("payType", json!(self.ctx.optional("pay_type").unwrap_or_else(|| "PP_PM".into()))),
+            (
+                "payType",
+                json!(self
+                    .ctx
+                    .optional("pay_type")
+                    .unwrap_or_else(|| "PP_PM".into())),
+            ),
             ("expressType", json!("EZ")),
             ("deliveryType", json!("04")),
             ("operateType", json!(1)),
@@ -198,7 +248,14 @@ impl ShippingProvider for JntProvider {
             ("totalQuantity", json!(1)),
             ("itemsValue", major(&request.cash_on_delivery)),
             ("priceCurrency", json!("EGP")),
-            ("offerFee", if request.insure { major(&request.declared_value) } else { Value::Null }),
+            (
+                "offerFee",
+                if request.insure {
+                    major(&request.declared_value)
+                } else {
+                    Value::Null
+                },
+            ),
             ("remark", json!(json::cut(&request.waybill_note, 200))),
             ("sender", json::filter_object(sender, json::truthy)),
             ("receiver", json::filter_object(receiver, json::filled)),
@@ -228,10 +285,17 @@ impl ShippingProvider for JntProvider {
         })
     }
 
-    async fn get_label(&self, tracking_number: &str, _external_id: Option<&str>) -> Result<ShippingLabel> {
+    async fn get_label(
+        &self,
+        tracking_number: &str,
+        _external_id: Option<&str>,
+    ) -> Result<ShippingLabel> {
         // printSize is required ("printSize not null"); 1 = the 100×150 mm label
         let mut biz = self.business()?;
-        biz.extend([("billCode", json!(tracking_number)), ("printSize", json!("1"))]);
+        biz.extend([
+            ("billCode", json!(tracking_number)),
+            ("printSize", json!("1")),
+        ]);
         let response = self.call("label", "order/printOrder", object(biz)).await?;
         let pdf = response
             .text_at("data.base64EncodeContent")
@@ -243,15 +307,31 @@ impl ShippingProvider for JntProvider {
         }
     }
 
-    async fn track(&self, tracking_number: &str, _external_id: Option<&str>) -> Result<TrackingUpdate> {
+    async fn track(
+        &self,
+        tracking_number: &str,
+        _external_id: Option<&str>,
+    ) -> Result<TrackingUpdate> {
         let response = self
-            .call("track", "logistics/trace", object(vec![("billCodes", json!(tracking_number))]))
+            .call(
+                "track",
+                "logistics/trace",
+                object(vec![("billCodes", json!(tracking_number))]),
+            )
             .await?;
-        let mut details = response.get("data.0.details").and_then(Value::as_array).cloned().unwrap_or_default();
+        let mut details = response
+            .get("data.0.details")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
         details.sort_by_key(|scan| std::cmp::Reverse(scan_time(scan)));
         match details.first() {
             Some(latest) => Ok(self.update(tracking_number, latest)),
-            None => Ok(TrackingUpdate::new(tracking_number, "", TrackingStatus::Created)),
+            None => Ok(TrackingUpdate::new(
+                tracking_number,
+                "",
+                TrackingStatus::Created,
+            )),
         }
     }
 
@@ -259,15 +339,23 @@ impl ShippingProvider for JntProvider {
         let mut biz = self.business()?;
         biz.extend([
             ("orderType", json!(2)),
-            ("txlogisticId", json!(external_id.unwrap_or(tracking_number))),
+            (
+                "txlogisticId",
+                json!(external_id.unwrap_or(tracking_number)),
+            ),
             ("reason", json!("Cancelled by merchant")),
         ]);
-        self.call("cancel", "order/cancelOrder", object(biz)).await.map(|_| ())
+        self.call("cancel", "order/cancelOrder", object(biz))
+            .await
+            .map(|_| ())
     }
 
     /// Recomputes the header digest over the pushed bizContent (see the TODO above).
     fn verify_webhook(&self, request: &WebhookRequest) -> bool {
-        let content = request.input("bizContent").map(|v| json::to_text(&v)).unwrap_or_default();
+        let content = request
+            .input("bizContent")
+            .map(|v| json::to_text(&v))
+            .unwrap_or_default();
         let digest = request.header("digest").unwrap_or("");
         match self.ctx.optional("private_key") {
             Some(key) if !content.is_empty() && !digest.is_empty() => {
@@ -283,13 +371,23 @@ impl ShippingProvider for JntProvider {
             .input("bizContent")
             .and_then(|v| serde_json::from_str::<Value>(&json::to_text(&v)).ok())
             .unwrap_or(Value::Null);
-        let bill_code = content.get("billCode").map(json::to_text).unwrap_or_default();
+        let bill_code = content
+            .get("billCode")
+            .map(json::to_text)
+            .unwrap_or_default();
         if bill_code.is_empty() {
             return Vec::new();
         }
-        let mut details = content.get("details").and_then(Value::as_array).cloned().unwrap_or_default();
+        let mut details = content
+            .get("details")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
         details.sort_by_key(scan_time);
-        details.iter().map(|scan| self.update(&bill_code, scan)).collect()
+        details
+            .iter()
+            .map(|scan| self.update(&bill_code, scan))
+            .collect()
     }
 
     /// J&T's push protocol expects exactly this reply (logistics/statusFeedback).

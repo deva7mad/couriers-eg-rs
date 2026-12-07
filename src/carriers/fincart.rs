@@ -19,24 +19,48 @@ use crate::webhook::WebhookRequest;
 /// return and exchange orders. A failed attempt's reason comes separately as `rejectionReason`.
 const STATUS_MAP: &[(&str, TrackingStatus)] = &[
     ("pending:new", TrackingStatus::Created),
-    ("pending:ready", TrackingStatus::Created),                    // a return, waiting for the courier
-    ("pending:duplicate", TrackingStatus::OnHold),                 // held in Fincart's Action Center
+    ("pending:ready", TrackingStatus::Created), // a return, waiting for the courier
+    ("pending:duplicate", TrackingStatus::OnHold), // held in Fincart's Action Center
     ("pending:missing area", TrackingStatus::OnHold),
     ("pending:missing tracking", TrackingStatus::OnHold),
     ("processing:picked up", TrackingStatus::PickedUp),
     ("processing:at courier hub", TrackingStatus::InTransit),
-    ("processing:out for delivery", TrackingStatus::OutForDelivery),
-    ("processing:out for exchange", TrackingStatus::OutForDelivery),
-    ("processing:out for return", TrackingStatus::Returning),      // on the way to collect from the shopper
+    (
+        "processing:out for delivery",
+        TrackingStatus::OutForDelivery,
+    ),
+    (
+        "processing:out for exchange",
+        TrackingStatus::OutForDelivery,
+    ),
+    ("processing:out for return", TrackingStatus::Returning), // on the way to collect from the shopper
     ("processing:failed attempt", TrackingStatus::DeliveryFailed),
     ("processing:returned to courier", TrackingStatus::Returning), // a return, collected from the shopper
-    ("processing:exchanged & returned to courier", TrackingStatus::Returning),
-    ("successful:delivered to customer", TrackingStatus::Delivered),
+    (
+        "processing:exchanged & returned to courier",
+        TrackingStatus::Returning,
+    ),
+    (
+        "successful:delivered to customer",
+        TrackingStatus::Delivered,
+    ),
     ("successful:returned to merchant", TrackingStatus::Returned),
-    ("successful:exchanged & returned to merchant", TrackingStatus::Returned),
-    ("unsuccessful:delivery failed & returned to merchant", TrackingStatus::Returned),
-    ("unsuccessful:delivery failed & returned to merchants", TrackingStatus::Returned), // get-order-logs' spelling
-    ("unsuccessful:exchange failed & returned to merchant", TrackingStatus::Returned),
+    (
+        "successful:exchanged & returned to merchant",
+        TrackingStatus::Returned,
+    ),
+    (
+        "unsuccessful:delivery failed & returned to merchant",
+        TrackingStatus::Returned,
+    ),
+    (
+        "unsuccessful:delivery failed & returned to merchants",
+        TrackingStatus::Returned,
+    ), // get-order-logs' spelling
+    (
+        "unsuccessful:exchange failed & returned to merchant",
+        TrackingStatus::Returned,
+    ),
     ("unsuccessful:return failed", TrackingStatus::DeliveryFailed),
     ("unsuccessful:problematic", TrackingStatus::OnHold),
     ("cancelled:cancelled", TrackingStatus::Cancelled),
@@ -90,18 +114,29 @@ impl FincartProvider {
     }
 
     fn request(&self, operation: &str, method: Method, path: &str) -> Result<CarrierRequest> {
-        Ok(CarrierRequest::new(&self.ctx.name, operation, method, self.ctx.url(path)?)
-            .header("Authorization", self.ctx.setting("api_token")?))
+        Ok(
+            CarrierRequest::new(&self.ctx.name, operation, method, self.ctx.url(path)?)
+                .header("Authorization", self.ctx.setting("api_token")?),
+        )
     }
 
-    async fn book(&self, request: &ShipmentRequest, returning: bool, operation: &str) -> Result<BookedShipment> {
+    async fn book(
+        &self,
+        request: &ShipmentRequest,
+        returning: bool,
+        operation: &str,
+    ) -> Result<BookedShipment> {
         let Some((city, area)) = self.place(request).await? else {
             return Err(CarrierError::refused(format!(
                 "fincart {operation}: no Fincart area matches the shopper's town in governorate '{}'",
                 request.governorate.as_deref().unwrap_or("")
             )));
         };
-        let cod = if returning { 0 } else { request.cash_on_delivery.minor };
+        let cod = if returning {
+            0
+        } else {
+            request.cash_on_delivery.minor
+        };
         let allow_open = request.allow_open && !returning;
         let address_line = [
             Some(&request.address_line),
@@ -123,7 +158,11 @@ impl FincartProvider {
             "shippingNotes": noted(&request.waybill_note, if allow_open { ALLOW_OPEN_NOTE } else { "" }, " / "),
             "backupPhone": request.receiver_second_phone.as_deref().filter(|p| !p.is_empty()).map(local_phone),
         });
-        let location_key = if returning { "returnLocationId" } else { "pickupLocationId" };
+        let location_key = if returning {
+            "returnLocationId"
+        } else {
+            "pickupLocationId"
+        };
         let mut order = serde_json::Map::new();
         order.insert(
             "paymentType".into(),
@@ -137,18 +176,35 @@ impl FincartProvider {
         );
         order.insert(location_key.into(), json!(self.pickup_location_id().await?));
         order.insert("packageType".into(), json!("parcel"));
-        order.insert("amount".into(), if cod > 0 { json::round2(cod as f64 / 100.0) } else { json!(0) });
+        order.insert(
+            "amount".into(),
+            if cod > 0 {
+                json::round2(cod as f64 / 100.0)
+            } else {
+                json!(0)
+            },
+        );
         order.insert("noOfItems".into(), json!(request.pieces.max(1)));
-        order.insert("description".into(), json!(noted(&request.waybill_note, &request.description, " — ")));
+        order.insert(
+            "description".into(),
+            json!(noted(&request.waybill_note, &request.description, " — ")),
+        );
         order.insert("openPackageAllowed".into(), json!(allow_open));
         order.insert(
             "images".into(),
-            if allow_open && !request.photo_urls.is_empty() { json!(request.photo_urls) } else { Value::Null },
+            if allow_open && !request.photo_urls.is_empty() {
+                json!(request.photo_urls)
+            } else {
+                Value::Null
+            },
         );
         order.insert("referenceNumber".into(), json!(request.reference));
         order.insert(
             "serviceType".into(),
-            json!(self.ctx.optional("service_type").unwrap_or_else(|| "standard".into())),
+            json!(self
+                .ctx
+                .optional("service_type")
+                .unwrap_or_else(|| "standard".into())),
         );
         let body = json!({
             "instaShip": true,
@@ -158,14 +214,23 @@ impl FincartProvider {
             "customerDetails": json::filter_object(customer.as_object().cloned().unwrap_or_default(), json::not_null),
             "orderDetails": json::filter_object(order, json::not_null),
         });
-        let body = json::filter_object(body.as_object().cloned().unwrap_or_default(), json::not_null);
+        let body = json::filter_object(
+            body.as_object().cloned().unwrap_or_default(),
+            json::not_null,
+        );
 
         let response = self
             .ctx
             .http
-            .send(self.request(operation, Method::POST, "v4/orders/create")?.body(body))
+            .send(
+                self.request(operation, Method::POST, "v4/orders/create")?
+                    .body(body),
+            )
             .await?;
-        let id = response.get("data.orderId").filter(|v| json::truthy(v)).map(json::to_text);
+        let id = response
+            .get("data.orderId")
+            .filter(|v| json::truthy(v))
+            .map(json::to_text);
         let Some(id) = id.filter(|_| !response.failed()) else {
             return Err(self.ctx.refused(&response, operation, errors(&response)));
         };
@@ -194,16 +259,25 @@ impl FincartProvider {
         let governorates = self.governorates().await?;
         let text = |value: &Value, key: &str| value.get(key).map(json::to_text).unwrap_or_default();
         let Some(city) = governorates.iter().find(|g| {
-            [plain_place_name(&text(g, "name")), plain_place_name(&text(g, "name_ar"))]
-                .iter()
-                .any(|name| names.contains(name))
+            [
+                plain_place_name(&text(g, "name")),
+                plain_place_name(&text(g, "name_ar")),
+            ]
+            .iter()
+            .any(|name| names.contains(name))
         }) else {
             return Ok(None);
         };
         let areas: Vec<Value> = city
             .get("areas")
             .and_then(Value::as_array)
-            .map(|areas| areas.iter().filter(|a| a.get("name_en").is_some_and(|n| !n.is_null())).cloned().collect())
+            .map(|areas| {
+                areas
+                    .iter()
+                    .filter(|a| a.get("name_en").is_some_and(|n| !n.is_null()))
+                    .cloned()
+                    .collect()
+            })
             .unwrap_or_default();
         let typed = [
             request.locality.clone(),
@@ -222,16 +296,28 @@ impl FincartProvider {
     /// Fincart's governorates with their areas (GET /merchant/config/gov, cached a day). A failed or
     /// empty answer isn't kept.
     async fn governorates(&self) -> Result<Vec<Value>> {
-        let key = format!("fincart:governorates:{}", md5_hex(&self.ctx.setting("base_url")?));
+        let key = format!(
+            "fincart:governorates:{}",
+            md5_hex(&self.ctx.setting("base_url")?)
+        );
         if let Some(Value::Array(cached)) = self.ctx.cache.get(&key).await {
             return Ok(cached);
         }
-        let response = self.ctx.http.send(self.request("areas", Method::GET, "merchant/config/gov")?).await?;
+        let response = self
+            .ctx
+            .http
+            .send(self.request("areas", Method::GET, "merchant/config/gov")?)
+            .await?;
         let list: Vec<Value> = if response.successful() {
             response
                 .get("body.governorates")
                 .and_then(Value::as_array)
-                .map(|list| list.iter().filter(|g| g.get("name").is_some_and(|n| !n.is_null())).cloned().collect())
+                .map(|list| {
+                    list.iter()
+                        .filter(|g| g.get("name").is_some_and(|n| !n.is_null()))
+                        .cloned()
+                        .collect()
+                })
                 .unwrap_or_default()
         } else {
             Vec::new()
@@ -239,7 +325,11 @@ impl FincartProvider {
         if !list.is_empty() {
             self.ctx
                 .cache
-                .put(&key, Value::Array(list.clone()), Some(Duration::from_secs(86_400)))
+                .put(
+                    &key,
+                    Value::Array(list.clone()),
+                    Some(Duration::from_secs(86_400)),
+                )
                 .await;
         }
         Ok(list)
@@ -253,7 +343,11 @@ impl FincartProvider {
         }
         let key = format!(
             "fincart:pickup-location:{}",
-            md5_hex(&format!("{}{}", self.ctx.setting("base_url")?, self.ctx.setting("api_token")?))
+            md5_hex(&format!(
+                "{}{}",
+                self.ctx.setting("base_url")?,
+                self.ctx.setting("api_token")?
+            ))
         );
         if let Some(Value::String(cached)) = self.ctx.cache.get(&key).await {
             if !cached.is_empty() {
@@ -269,7 +363,12 @@ impl FincartProvider {
             response
                 .get("body")
                 .and_then(Value::as_array)
-                .map(|list| list.iter().filter(|l| l.get("_id").is_some_and(|id| !id.is_null())).cloned().collect())
+                .map(|list| {
+                    list.iter()
+                        .filter(|l| l.get("_id").is_some_and(|id| !id.is_null()))
+                        .cloned()
+                        .collect()
+                })
                 .unwrap_or_default()
         } else {
             Vec::new()
@@ -285,15 +384,19 @@ impl FincartProvider {
         };
         self.ctx
             .cache
-            .put(&key, Value::String(id.clone()), Some(Duration::from_secs(86_400)))
+            .put(
+                &key,
+                Value::String(id.clone()),
+                Some(Duration::from_secs(86_400)),
+            )
             .await;
         Ok(id)
     }
 
     fn order_id<'a>(&self, external_id: Option<&'a str>, operation: &str) -> Result<&'a str> {
-        external_id
-            .filter(|id| !id.is_empty())
-            .ok_or_else(|| CarrierError::refused(format!("fincart {operation}: needs the Fincart order id")))
+        external_id.filter(|id| !id.is_empty()).ok_or_else(|| {
+            CarrierError::refused(format!("fincart {operation}: needs the Fincart order id"))
+        })
     }
 }
 
@@ -337,7 +440,9 @@ fn courier_id(courier: Option<&str>) -> Option<String> {
 
 /// Fincart's reasons for a refusal (`errors`: ["Invalid Phone"]), which say more than its `message`.
 fn errors(response: &CarrierResponse) -> Option<String> {
-    let errors = response.get("errors").filter(|e| e.is_array() || e.is_object())?;
+    let errors = response
+        .get("errors")
+        .filter(|e| e.is_array() || e.is_object())?;
     let joined = flatten(errors)
         .into_iter()
         .filter(|e| !e.is_empty())
@@ -387,7 +492,11 @@ impl ShippingProvider for FincartProvider {
 
     /// POST /v4/orders/awb: a PDF, for pending orders only. `label_type` picks paper (A5, Fincart's
     /// default), a6 or thermal.
-    async fn get_label(&self, _tracking_number: &str, external_id: Option<&str>) -> Result<ShippingLabel> {
+    async fn get_label(
+        &self,
+        _tracking_number: &str,
+        external_id: Option<&str>,
+    ) -> Result<ShippingLabel> {
         let mut filters = serde_json::Map::new();
         filters.insert("ids".into(), json!([self.order_id(external_id, "label")?]));
         if let Some(kind) = self.ctx.optional("label_type") {
@@ -404,10 +513,25 @@ impl ShippingProvider for FincartProvider {
     }
 
     /// GET /v4/orders/external/{id}: the order's `status` and `subStatus`; a failed attempt's reason is the note.
-    async fn track(&self, tracking_number: &str, external_id: Option<&str>) -> Result<TrackingUpdate> {
-        let path = format!("v4/orders/external/{}", json::raw_url_encode(self.order_id(external_id, "track")?));
-        let response = self.ctx.http.send(self.request("track", Method::GET, &path)?).await?;
-        if response.failed() || !response.get("data").is_some_and(|d| d.is_object() || d.is_array()) {
+    async fn track(
+        &self,
+        tracking_number: &str,
+        external_id: Option<&str>,
+    ) -> Result<TrackingUpdate> {
+        let path = format!(
+            "v4/orders/external/{}",
+            json::raw_url_encode(self.order_id(external_id, "track")?)
+        );
+        let response = self
+            .ctx
+            .http
+            .send(self.request("track", Method::GET, &path)?)
+            .await?;
+        if response.failed()
+            || !response
+                .get("data")
+                .is_some_and(|d| d.is_object() || d.is_array())
+        {
             return Err(self.ctx.refused(&response, "track", errors(&response)));
         }
         let code = status_code(response.get("data.status"), response.get("data.subStatus"));
@@ -440,7 +564,9 @@ impl ShippingProvider for FincartProvider {
     /// bare `Authorization` header. No secret configured means every call is refused.
     fn verify_webhook(&self, request: &WebhookRequest) -> bool {
         match self.ctx.optional("webhook_secret") {
-            Some(secret) => json::constant_time_eq(&secret, request.header("Authorization").unwrap_or("")),
+            Some(secret) => {
+                json::constant_time_eq(&secret, request.header("Authorization").unwrap_or(""))
+            }
             None => false,
         }
     }
@@ -455,7 +581,9 @@ impl ShippingProvider for FincartProvider {
             .or_else(|| input("orderNumber"))
             .map(|v| json::to_text(&v))
             .unwrap_or_default();
-        let status = input("status").map(|v| json::to_text(&v)).unwrap_or_default();
+        let status = input("status")
+            .map(|v| json::to_text(&v))
+            .unwrap_or_default();
         if tracking.is_empty() || status.is_empty() {
             return Vec::new();
         }
@@ -468,7 +596,10 @@ impl ShippingProvider for FincartProvider {
             .collect::<Vec<_>>()
             .join(" — ");
         let note = (!note.is_empty()).then(|| json::cut(&note, 200));
-        let order = input("orderId").filter(json::truthy).map(|v| json::to_text(&v)).unwrap_or_else(|| tracking.clone());
+        let order = input("orderId")
+            .filter(json::truthy)
+            .map(|v| json::to_text(&v))
+            .unwrap_or_else(|| tracking.clone());
         let occurred_at = updated
             .as_ref()
             .and_then(|v| json::to_text(v).parse::<f64>().ok())
@@ -476,7 +607,10 @@ impl ShippingProvider for FincartProvider {
         let ours = self.ctx.map_status(&code, STATUS_MAP, note.as_deref());
         vec![TrackingUpdate {
             occurred_at,
-            event_key: Some(format!("{order}:{code}:{}", updated.as_ref().map(json::to_text).unwrap_or_default())),
+            event_key: Some(format!(
+                "{order}:{code}:{}",
+                updated.as_ref().map(json::to_text).unwrap_or_default()
+            )),
             note,
             ..TrackingUpdate::new(tracking, code, ours)
         }]

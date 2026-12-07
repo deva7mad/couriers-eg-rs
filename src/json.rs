@@ -233,7 +233,10 @@ mod tests {
     fn form_round_trip() {
         assert_eq!(
             form_decode("bizContent=%7B%22a%22%3A1%7D&x=a+b"),
-            vec![("bizContent".into(), "{\"a\":1}".into()), ("x".into(), "a b".into())]
+            vec![
+                ("bizContent".into(), "{\"a\":1}".into()),
+                ("x".into(), "a b".into())
+            ]
         );
         assert_eq!(raw_url_encode("a b/ü"), "a%20b%2F%C3%BC");
     }

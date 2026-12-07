@@ -9,7 +9,10 @@ use chrono::FixedOffset;
 use serde_json::Value;
 
 use crate::cache::{Cache, MemoryCache};
-use crate::carriers::{BostaProvider, ConfigurableProvider, FincartProvider, JntProvider, ManualProvider, SideUpProvider};
+use crate::carriers::{
+    BostaProvider, ConfigurableProvider, FincartProvider, JntProvider, ManualProvider,
+    SideUpProvider,
+};
 use crate::config::{CarrierSettings, Config, ConfigSettings, Environment};
 use crate::error::{CarrierError, Result};
 use crate::http::{CallLogger, CarrierHttp, NullCallLogger};
@@ -122,7 +125,11 @@ impl CouriersBuilder {
     /// When no HTTP client was given and the default one can't be built (no TLS roots).
     pub fn build(self) -> Couriers {
         let client = self.client.unwrap_or_else(default_client);
-        let http = CarrierHttp::new(client, self.logger, Duration::from_secs(self.config.timeout_seconds));
+        let http = CarrierHttp::new(
+            client,
+            self.logger,
+            Duration::from_secs(self.config.timeout_seconds),
+        );
         let learner = self.learner.unwrap_or_else(|| {
             Arc::new(StatusLearner::with_overrides(
                 self.config.learn_statuses,
@@ -225,7 +232,10 @@ impl Couriers {
 
     /// Every carrier this manager can build.
     pub fn names(&self) -> Vec<String> {
-        let mut names: Vec<String> = Carrier::ALL.iter().map(|c| c.as_str().to_string()).collect();
+        let mut names: Vec<String> = Carrier::ALL
+            .iter()
+            .map(|c| c.as_str().to_string())
+            .collect();
         let custom: Vec<String> = self
             .inner
             .custom
@@ -315,6 +325,11 @@ impl Couriers {
 
     /// A carrier described in config alone (`"driver": "config"`).
     fn is_config_only(&self, name: &str) -> bool {
-        self.inner.settings.settings(name).get("driver").and_then(Value::as_str) == Some("config")
+        self.inner
+            .settings
+            .settings(name)
+            .get("driver")
+            .and_then(Value::as_str)
+            == Some("config")
     }
 }

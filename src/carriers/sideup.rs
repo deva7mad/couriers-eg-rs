@@ -17,28 +17,55 @@ use crate::webhook::WebhookRequest;
 
 /// Our governorate → SideUp's city id (GET /city). Cairo and Giza are one city at SideUp; North Sinai has none.
 const CITY_IDS: &[(&str, i64)] = &[
-    ("cairo", 30), ("giza", 30), ("alexandria", 1), ("aswan", 18), ("asyut", 14), ("beheira", 9), ("beni_suef", 11),
-    ("dakahlia", 6), ("damietta", 10), ("sharqia", 8), ("faiyum", 12), ("gharbia", 29), ("ismailia", 2),
-    ("kafr_el_sheikh", 7), ("luxor", 17), ("matrouh", 21), ("minya", 13), ("monufia", 5), ("new_valley", 22),
-    ("port_said", 3), ("qalyubia", 55), ("qena", 16), ("red_sea", 60), ("sohag", 15), ("south_sinai", 64), ("suez", 4),
+    ("cairo", 30),
+    ("giza", 30),
+    ("alexandria", 1),
+    ("aswan", 18),
+    ("asyut", 14),
+    ("beheira", 9),
+    ("beni_suef", 11),
+    ("dakahlia", 6),
+    ("damietta", 10),
+    ("sharqia", 8),
+    ("faiyum", 12),
+    ("gharbia", 29),
+    ("ismailia", 2),
+    ("kafr_el_sheikh", 7),
+    ("luxor", 17),
+    ("matrouh", 21),
+    ("minya", 13),
+    ("monufia", 5),
+    ("new_valley", 22),
+    ("port_said", 3),
+    ("qalyubia", 55),
+    ("qena", 16),
+    ("red_sea", 60),
+    ("sohag", 15),
+    ("south_sinai", 64),
+    ("suez", 4),
 ];
 
 /// Our courier keys ([`crate::Carrier::couriers`]) → SideUp's courier names (GET /courier).
 const COURIERS: &[(&str, &str)] = &[
-    ("pdc", "PDC"), ("jnt", "Jt"), ("fedex", "Fedex"), ("aramex", "Aramex"), ("mylerz", "Mylerz"), ("smsa", "SMSA"),
+    ("pdc", "PDC"),
+    ("jnt", "Jt"),
+    ("fedex", "Fedex"),
+    ("aramex", "Aramex"),
+    ("mylerz", "Mylerz"),
+    ("smsa", "SMSA"),
 ];
 
 /// `shipment_status` values as the guide names them (create, cancel, and the order list's filter statistics).
 const STATUS_MAP: &[(&str, TrackingStatus)] = &[
-    ("to_be_assigned", TrackingStatus::Created),     // booked, no courier yet
-    ("courier_pending", TrackingStatus::Created),    // waiting on the courier
-    ("to_be_picked", TrackingStatus::Created),       // assigned, waiting for the pickup
+    ("to_be_assigned", TrackingStatus::Created), // booked, no courier yet
+    ("courier_pending", TrackingStatus::Created), // waiting on the courier
+    ("to_be_picked", TrackingStatus::Created),   // assigned, waiting for the pickup
     ("ready_to_be_picked", TrackingStatus::Created),
-    ("to_be_delivered", TrackingStatus::InTransit),  // with the courier
+    ("to_be_delivered", TrackingStatus::InTransit), // with the courier
     ("delivered", TrackingStatus::Delivered),
     ("returned", TrackingStatus::Returned),
     ("cancelled", TrackingStatus::Cancelled),
-    ("needs_action", TrackingStatus::OnHold),        // SideUp asks the merchant to act
+    ("needs_action", TrackingStatus::OnHold), // SideUp asks the merchant to act
 ];
 
 /// SideUp (eg.sideup.co), an aggregator: one API books PDC, J&T, FedEx, Aramex, Mylerz and SMSA, so
@@ -84,11 +111,18 @@ impl SideUpProvider {
     }
 
     fn request(&self, operation: &str, method: Method, path: &str) -> Result<CarrierRequest> {
-        Ok(CarrierRequest::new(&self.ctx.name, operation, method, self.ctx.url(path)?)
-            .bearer(&self.ctx.setting("api_token")?))
+        Ok(
+            CarrierRequest::new(&self.ctx.name, operation, method, self.ctx.url(path)?)
+                .bearer(&self.ctx.setting("api_token")?),
+        )
     }
 
-    async fn book(&self, request: &ShipmentRequest, returning: bool, operation: &str) -> Result<BookedShipment> {
+    async fn book(
+        &self,
+        request: &ShipmentRequest,
+        returning: bool,
+        operation: &str,
+    ) -> Result<BookedShipment> {
         let Some(area_id) = self.area_id(request).await? else {
             return Err(CarrierError::refused(format!(
                 "sideup {operation}: no SideUp area matches the shopper's town in governorate '{}'",
@@ -100,8 +134,15 @@ impl SideUpProvider {
             .clone()
             .or_else(|| self.ctx.optional("default_courier"))
             .unwrap_or_default();
-        let courier = COURIERS.iter().find(|(ours, _)| *ours == courier_key).map(|(_, theirs)| *theirs);
-        let cod = if returning { 0 } else { request.cash_on_delivery.minor };
+        let courier = COURIERS
+            .iter()
+            .find(|(ours, _)| *ours == courier_key)
+            .map(|(_, theirs)| *theirs);
+        let cod = if returning {
+            0
+        } else {
+            request.cash_on_delivery.minor
+        };
         let address = [
             Some(&request.address_line),
             request.building.as_ref(),
@@ -132,9 +173,19 @@ impl SideUpProvider {
         });
         let body = json::filter_object(body.as_object().cloned().unwrap_or_default(), json::filled);
 
-        let response = self.ctx.http.send(self.request(operation, Method::POST, "order/store")?.body(body)).await?;
+        let response = self
+            .ctx
+            .http
+            .send(
+                self.request(operation, Method::POST, "order/store")?
+                    .body(body),
+            )
+            .await?;
         // the live API answers `data.order_id` (and no tracking_code until a courier has one); the guide shows `data.id`
-        let id = response.get("data.order_id").or_else(|| response.get("data.id")).filter(|v| json::truthy(v));
+        let id = response
+            .get("data.order_id")
+            .or_else(|| response.get("data.id"))
+            .filter(|v| json::truthy(v));
         let Some(id) = id.map(json::to_text) else {
             return Err(self.ctx.refused(&response, operation, errors(&response)));
         };
@@ -157,7 +208,11 @@ impl SideUpProvider {
     /// the area named after the governorate. `None` when the governorate has no SideUp city or nothing matches.
     async fn area_id(&self, request: &ShipmentRequest) -> Result<Option<i64>> {
         let governorate = request.governorate.as_deref().unwrap_or("");
-        let Some(city_id) = CITY_IDS.iter().find(|(ours, _)| *ours == governorate).map(|(_, id)| *id) else {
+        let Some(city_id) = CITY_IDS
+            .iter()
+            .find(|(ours, _)| *ours == governorate)
+            .map(|(_, id)| *id)
+        else {
             return Ok(None);
         };
         let areas = self.areas(city_id).await?;
@@ -168,7 +223,10 @@ impl SideUpProvider {
             if needle.is_empty() {
                 continue;
             }
-            if let Some((id, _)) = areas.iter().find(|(_, name)| plain_place_name(name) == needle) {
+            if let Some((id, _)) = areas
+                .iter()
+                .find(|(_, name)| plain_place_name(name) == needle)
+            {
                 return Ok(Some(*id));
             }
         }
@@ -177,7 +235,10 @@ impl SideUpProvider {
 
     /// One city's areas, id → name (GET /city/{id}/areas, cached a day). A failed or empty answer isn't kept.
     async fn areas(&self, city_id: i64) -> Result<Vec<(i64, String)>> {
-        let key = format!("sideup:areas:{}", md5_hex(&format!("{}{city_id}", self.ctx.setting("base_url")?)));
+        let key = format!(
+            "sideup:areas:{}",
+            md5_hex(&format!("{}{city_id}", self.ctx.setting("base_url")?))
+        );
         let read = |list: &Value| -> Vec<(i64, String)> {
             list.as_array()
                 .map(|items| {
@@ -201,19 +262,31 @@ impl SideUpProvider {
             .http
             .send(self.request("areas", Method::GET, &format!("city/{city_id}/areas"))?)
             .await?;
-        let list = if response.successful() { response.get("data").cloned().unwrap_or(Value::Null) } else { Value::Null };
+        let list = if response.successful() {
+            response.get("data").cloned().unwrap_or(Value::Null)
+        } else {
+            Value::Null
+        };
         let areas = read(&list);
         if !areas.is_empty() {
-            let keep = Value::Array(areas.iter().map(|(id, name)| json!({"id": id, "name": name})).collect());
-            self.ctx.cache.put(&key, keep, Some(Duration::from_secs(86_400))).await;
+            let keep = Value::Array(
+                areas
+                    .iter()
+                    .map(|(id, name)| json!({"id": id, "name": name}))
+                    .collect(),
+            );
+            self.ctx
+                .cache
+                .put(&key, keep, Some(Duration::from_secs(86_400)))
+                .await;
         }
         Ok(areas)
     }
 
     fn order_id<'a>(&self, external_id: Option<&'a str>, operation: &str) -> Result<&'a str> {
-        external_id
-            .filter(|id| !id.is_empty())
-            .ok_or_else(|| CarrierError::refused(format!("sideup {operation}: needs the SideUp order id")))
+        external_id.filter(|id| !id.is_empty()).ok_or_else(|| {
+            CarrierError::refused(format!("sideup {operation}: needs the SideUp order id"))
+        })
     }
 }
 
@@ -226,7 +299,9 @@ fn errors(response: &CarrierResponse) -> Option<String> {
             return Some(flatten(errors).join(" "));
         }
     }
-    let error = response.get("error").or_else(|| response.get("status.message"));
+    let error = response
+        .get("error")
+        .or_else(|| response.get("status.message"));
     if let Some(Value::String(error)) = error {
         if !error.is_empty() {
             return Some(error.clone());
@@ -235,7 +310,13 @@ fn errors(response: &CarrierResponse) -> Option<String> {
     // a 400 can carry its reason as a list in `data` ("zone not Found , 3 from area: … to area: …": no route)
     match response.get("data") {
         Some(Value::Array(items)) if !items.is_empty() && items.iter().all(Value::is_string) => {
-            Some(items.iter().map(json::to_text).collect::<Vec<_>>().join(" "))
+            Some(
+                items
+                    .iter()
+                    .map(json::to_text)
+                    .collect::<Vec<_>>()
+                    .join(" "),
+            )
         }
         _ => None,
     }
@@ -301,16 +382,31 @@ impl ShippingProvider for SideUpProvider {
     }
 
     /// SideUp's airway bill is an HTML page made to be printed (GET orders/{id}/printSingleBillIframe).
-    async fn get_label(&self, _tracking_number: &str, external_id: Option<&str>) -> Result<ShippingLabel> {
-        let path = format!("orders/{}/printSingleBillIframe", json::raw_url_encode(self.order_id(external_id, "label")?));
-        let response = self.ctx.http.send(self.request("label", Method::GET, &path)?).await?;
+    async fn get_label(
+        &self,
+        _tracking_number: &str,
+        external_id: Option<&str>,
+    ) -> Result<ShippingLabel> {
+        let path = format!(
+            "orders/{}/printSingleBillIframe",
+            json::raw_url_encode(self.order_id(external_id, "label")?)
+        );
+        let response = self
+            .ctx
+            .http
+            .send(self.request("label", Method::GET, &path)?)
+            .await?;
         if response.failed() || !response.text().to_lowercase().contains("<html") {
             return Err(self.ctx.refused(&response, "label", None));
         }
         Ok(ShippingLabel::file(response.bytes().to_vec(), "text/html"))
     }
 
-    async fn track(&self, tracking_number: &str, external_id: Option<&str>) -> Result<TrackingUpdate> {
+    async fn track(
+        &self,
+        tracking_number: &str,
+        external_id: Option<&str>,
+    ) -> Result<TrackingUpdate> {
         let id = self.order_id(external_id, "track")?;
         let request = self
             .request("track", Method::GET, "order")?
@@ -319,11 +415,14 @@ impl ShippingProvider for SideUpProvider {
         if response.failed() {
             return Err(self.ctx.refused(&response, "track", None));
         }
-        let items = response.get("data.items").and_then(Value::as_array).cloned().unwrap_or_default();
-        let Some(order) = items
-            .iter()
-            .find(|item| item.is_object() && item.get("id").map(json::to_text).as_deref() == Some(id))
-        else {
+        let items = response
+            .get("data.items")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let Some(order) = items.iter().find(|item| {
+            item.is_object() && item.get("id").map(json::to_text).as_deref() == Some(id)
+        }) else {
             return Err(CarrierError::refused(format!(
                 "sideup track: order {id} is not in SideUp's order list"
             )));
@@ -341,8 +440,15 @@ impl ShippingProvider for SideUpProvider {
     /// Only while the order is to_be_assigned or to_be_picked: once collected, SideUp refuses and a
     /// reverse order is the way back.
     async fn cancel(&self, _tracking_number: &str, external_id: Option<&str>) -> Result<()> {
-        let path = format!("orders/{}/cancelNormalOrder", json::raw_url_encode(self.order_id(external_id, "cancel")?));
-        let response = self.ctx.http.send(self.request("cancel", Method::POST, &path)?).await?;
+        let path = format!(
+            "orders/{}/cancelNormalOrder",
+            json::raw_url_encode(self.order_id(external_id, "cancel")?)
+        );
+        let response = self
+            .ctx
+            .http
+            .send(self.request("cancel", Method::POST, &path)?)
+            .await?;
         if response.failed() {
             return Err(self.ctx.refused(&response, "cancel", errors(&response)));
         }

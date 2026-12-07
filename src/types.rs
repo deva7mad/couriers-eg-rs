@@ -263,7 +263,9 @@ impl PickupStatus {
 
 /// A parcel's size class as carriers price it (Bosta's contract: small and medium free, then large,
 /// XL, white bag and bulky with a fee each). An order's parcel takes its largest product's class.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum ParcelSize {
     /// Small.
@@ -438,8 +440,9 @@ impl Governorate {
         if city.is_empty() {
             return None;
         }
-        Self::ALL.iter().copied().find(|g| {
-            g.label(Locale::En).to_lowercase() == city || g.label(Locale::Ar) == city
-        })
+        Self::ALL
+            .iter()
+            .copied()
+            .find(|g| g.label(Locale::En).to_lowercase() == city || g.label(Locale::Ar) == city)
     }
 }

@@ -14,30 +14,113 @@ use crate::types::TrackingStatus;
 const WORDS: &[(TrackingStatus, &[&str])] = &[
     (
         TrackingStatus::Returned,
-        &["returned to", "returned to shipper", "rto delivered", "return delivered", "تم الارتجاع", "تم إرجاع", "عاد للراسل", "رجع للراسل"],
+        &[
+            "returned to",
+            "returned to shipper",
+            "rto delivered",
+            "return delivered",
+            "تم الارتجاع",
+            "تم إرجاع",
+            "عاد للراسل",
+            "رجع للراسل",
+        ],
     ),
-    (TrackingStatus::Returning, &["return", "rto", "مرتجع", "ارتجاع", "إرجاع", "راجع"]),
-    (TrackingStatus::Cancelled, &["cancel", "ملغي", "ملغى", "الغاء", "إلغاء"]),
+    (
+        TrackingStatus::Returning,
+        &["return", "rto", "مرتجع", "ارتجاع", "إرجاع", "راجع"],
+    ),
+    (
+        TrackingStatus::Cancelled,
+        &["cancel", "ملغي", "ملغى", "الغاء", "إلغاء"],
+    ),
     (TrackingStatus::Lost, &["lost", "missing", "مفقود"]),
-    (TrackingStatus::Damaged, &["damage", "broken", "تالف", "تلف", "مكسور"]),
+    (
+        TrackingStatus::Damaged,
+        &["damage", "broken", "تالف", "تلف", "مكسور"],
+    ),
     (
         TrackingStatus::DeliveryFailed,
-        &["fail", "attempt", "refus", "reject", "not available", "unreachable", "no answer", "فشل", "رفض", "لم يرد", "تعذر", "محاولة"],
+        &[
+            "fail",
+            "attempt",
+            "refus",
+            "reject",
+            "not available",
+            "unreachable",
+            "no answer",
+            "فشل",
+            "رفض",
+            "لم يرد",
+            "تعذر",
+            "محاولة",
+        ],
     ),
-    (TrackingStatus::OnHold, &["hold", "held", "delay", "reschedul", "postpon", "معلق", "تأجيل", "مؤجل"]),
+    (
+        TrackingStatus::OnHold,
+        &[
+            "hold",
+            "held",
+            "delay",
+            "reschedul",
+            "postpon",
+            "معلق",
+            "تأجيل",
+            "مؤجل",
+        ],
+    ),
     (
         TrackingStatus::OutForDelivery,
-        &["out for delivery", "with courier for delivery", "on the way to customer", "خرج للتوصيل", "جاري التوصيل", "مع المندوب للتسليم"],
+        &[
+            "out for delivery",
+            "with courier for delivery",
+            "on the way to customer",
+            "خرج للتوصيل",
+            "جاري التوصيل",
+            "مع المندوب للتسليم",
+        ],
     ),
-    (TrackingStatus::Delivered, &["deliver", "تم التسليم", "تم التوصيل", "سلمت", "استلم العميل"]),
-    (TrackingStatus::PickedUp, &["picked", "pickup", "collected", "تم الاستلام من", "استلام"]),
+    (
+        TrackingStatus::Delivered,
+        &[
+            "deliver",
+            "تم التسليم",
+            "تم التوصيل",
+            "سلمت",
+            "استلم العميل",
+        ],
+    ),
+    (
+        TrackingStatus::PickedUp,
+        &["picked", "pickup", "collected", "تم الاستلام من", "استلام"],
+    ),
     (
         TrackingStatus::InTransit,
-        &["transit", "hub", "sort", "warehouse", "arrived", "depart", "facility", "في الطريق", "مخزن", "فرز", "وصل"],
+        &[
+            "transit",
+            "hub",
+            "sort",
+            "warehouse",
+            "arrived",
+            "depart",
+            "facility",
+            "في الطريق",
+            "مخزن",
+            "فرز",
+            "وصل",
+        ],
     ),
     (
         TrackingStatus::Created,
-        &["created", "new", "pending", "booked", "registered", "جديد", "قيد الانتظار", "تم الإنشاء"],
+        &[
+            "created",
+            "new",
+            "pending",
+            "booked",
+            "registered",
+            "جديد",
+            "قيد الانتظار",
+            "تم الإنشاء",
+        ],
     ),
 ];
 
@@ -128,7 +211,9 @@ impl StatusLearner {
     pub fn with_overrides(enabled: bool, overrides: &Map<String, Value>) -> Self {
         let mut learner = Self::new(enabled);
         for (carrier, codes) in overrides {
-            let Some(codes) = codes.as_object() else { continue };
+            let Some(codes) = codes.as_object() else {
+                continue;
+            };
             let table = codes
                 .iter()
                 .map(|(code, status)| {
@@ -151,8 +236,18 @@ impl StatusLearner {
 
     /// Ours for a carrier code: your override, else `table` (what the adapter's table says, if it
     /// lists the code), else `Unknown`, remembered with `note` (the carrier's words).
-    pub fn map(&self, carrier: &str, code: &str, table: Option<TrackingStatus>, note: Option<&str>) -> TrackingStatus {
-        if let Some(status) = self.overrides.get(carrier).and_then(|codes| codes.get(code)) {
+    pub fn map(
+        &self,
+        carrier: &str,
+        code: &str,
+        table: Option<TrackingStatus>,
+        note: Option<&str>,
+    ) -> TrackingStatus {
+        if let Some(status) = self
+            .overrides
+            .get(carrier)
+            .and_then(|codes| codes.get(code))
+        {
             return *status;
         }
         if let Some(status) = table {
@@ -221,7 +316,14 @@ impl StatusLearner {
         if rows.is_empty() {
             return "No unknown carrier statuses seen.\n".into();
         }
-        let header = ["Carrier", "Code", "Seen", "Last seen", "Carrier says", "Suggestion"];
+        let header = [
+            "Carrier",
+            "Code",
+            "Seen",
+            "Last seen",
+            "Carrier says",
+            "Suggestion",
+        ];
         let cells: Vec<[String; 6]> = rows
             .iter()
             .map(|row| {
@@ -247,13 +349,19 @@ impl StatusLearner {
             .collect();
         let rule: String = format!(
             "+{}+\n",
-            widths.iter().map(|w| "-".repeat(w + 2)).collect::<Vec<_>>().join("+")
+            widths
+                .iter()
+                .map(|w| "-".repeat(w + 2))
+                .collect::<Vec<_>>()
+                .join("+")
         );
         let line = |values: &[&str]| -> String {
             let cells: Vec<String> = values
                 .iter()
                 .zip(&widths)
-                .map(|(value, width)| format!(" {value}{} ", " ".repeat(width - value.chars().count())))
+                .map(|(value, width)| {
+                    format!(" {value}{} ", " ".repeat(width - value.chars().count()))
+                })
                 .collect();
             format!("|{}|\n", cells.join("|"))
         };
@@ -296,7 +404,11 @@ impl StatusLearner {
                 })
                 .collect();
             out.push_str(&codes.join(",\n"));
-            out.push_str(if i + 1 < carriers.len() { "\n    },\n" } else { "\n    }\n" });
+            out.push_str(if i + 1 < carriers.len() {
+                "\n    },\n"
+            } else {
+                "\n    }\n"
+            });
         }
         out
     }
@@ -306,7 +418,10 @@ impl StatusLearner {
         let note = note.filter(|n| !n.is_empty()).map(|n| json::cut(n, 200));
         let first = {
             let mut seen = self.seen.lock().unwrap_or_else(|e| e.into_inner());
-            match seen.iter_mut().find(|row| row.carrier == carrier && row.code == code) {
+            match seen
+                .iter_mut()
+                .find(|row| row.carrier == carrier && row.code == code)
+            {
                 Some(row) => {
                     row.count += 1;
                     row.last_seen = now;

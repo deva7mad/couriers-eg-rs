@@ -90,7 +90,12 @@ pub struct CarrierRequest {
 
 impl CarrierRequest {
     /// A request without a body.
-    pub fn new(carrier: impl Into<String>, operation: impl Into<String>, method: Method, url: impl Into<String>) -> Self {
+    pub fn new(
+        carrier: impl Into<String>,
+        operation: impl Into<String>,
+        method: Method,
+        url: impl Into<String>,
+    ) -> Self {
         Self {
             carrier: carrier.into(),
             operation: operation.into(),
@@ -274,8 +279,8 @@ impl CarrierHttp {
         } = request;
         let started = Instant::now();
         let logged_url = json::cut(&url, 500);
-        let request_log = Some(Redactor::scrub(log_body.as_ref().unwrap_or(&body)))
-            .filter(json::truthy);
+        let request_log =
+            Some(Redactor::scrub(log_body.as_ref().unwrap_or(&body))).filter(json::truthy);
 
         let has_body = json::truthy(&body);
         if method == Method::GET && has_body {
@@ -332,7 +337,9 @@ impl CarrierHttp {
                     duration_ms: started.elapsed().as_millis() as u64,
                     reference: self.reference.clone(),
                 });
-                return Err(CarrierError::down(format!("{carrier} {operation}: {message}")));
+                return Err(CarrierError::down(format!(
+                    "{carrier} {operation}: {message}"
+                )));
             }
         };
 
@@ -435,9 +442,9 @@ fn find_tag(text: &str, name: &str) -> Option<usize> {
             .unwrap_or(tag.len());
         let tag_name = &tag[..tag_name_end];
         let local = tag_name.rsplit(':').next().unwrap_or(tag_name);
-        let prefix_ok = tag_name
-            .split_once(':')
-            .map_or(true, |(ns, _)| ns.chars().all(|c| c.is_alphanumeric() || c == '_'));
+        let prefix_ok = tag_name.split_once(':').map_or(true, |(ns, _)| {
+            ns.chars().all(|c| c.is_alphanumeric() || c == '_')
+        });
         if local == name && prefix_ok && !tag_name.starts_with('/') {
             let close = tag.find('>')?;
             return Some(tag_start + close + 1);
@@ -472,8 +479,17 @@ mod tests {
     fn reads_a_soap_client_fault_but_not_a_server_one() {
         let client = "<soap:Envelope><soap:Body><soap:Fault><faultcode>soap:Client</faultcode><faultstring>Invalid ClientID &amp; key</faultstring></soap:Fault></soap:Body></soap:Envelope>";
         let server = "<soap:Fault><faultcode>soap:Server</faultcode><faultstring>Down</faultstring></soap:Fault>";
-        assert_eq!(soap_client_fault(client).as_deref(), Some("Invalid ClientID & key"));
+        assert_eq!(
+            soap_client_fault(client).as_deref(),
+            Some("Invalid ClientID & key")
+        );
         assert_eq!(soap_client_fault(server), None);
-        assert_eq!(soap_client_fault("<faultcode>Client</faultcode><faultstring xml:lang=\"en\">Bad</faultstring>").as_deref(), Some("Bad"));
+        assert_eq!(
+            soap_client_fault(
+                "<faultcode>Client</faultcode><faultstring xml:lang=\"en\">Bad</faultstring>"
+            )
+            .as_deref(),
+            Some("Bad")
+        );
     }
 }

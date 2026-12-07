@@ -173,14 +173,32 @@ impl Default for Config {
 /// The environment variables each built-in carrier reads in [`Config::from_env`]: per environment
 /// keys (`<CARRIER>_<SANDBOX|PRODUCTION>_<KEY>`) and shared ones (`<CARRIER>_<KEY>`).
 const ENV_KEYS: &[(&str, &str, &[&str], &[&str])] = &[
-    ("bosta", "BOSTA", &["base_url", "api_key", "business_location_id"], &["webhook_secret"]),
+    (
+        "bosta",
+        "BOSTA",
+        &["base_url", "api_key", "business_location_id"],
+        &["webhook_secret"],
+    ),
     (
         "jnt",
         "JNT",
-        &["base_url", "api_account", "private_key", "customer_code", "customer_password", "default_weight", "uuid"],
+        &[
+            "base_url",
+            "api_account",
+            "private_key",
+            "customer_code",
+            "customer_password",
+            "default_weight",
+            "uuid",
+        ],
         &["pay_type"],
     ),
-    ("sideup", "SIDEUP", &["base_url", "api_token"], &["default_courier"]),
+    (
+        "sideup",
+        "SIDEUP",
+        &["base_url", "api_token"],
+        &["default_courier"],
+    ),
     (
         "fincart",
         "FINCART",
@@ -209,7 +227,9 @@ impl Config {
 
     /// [`Config::from_env`] reading from any source of variables (a map in tests, say).
     pub fn from_vars(var: impl Fn(&str) -> Option<String>) -> Self {
-        let flag = |name: &str| var(name).map(|v| matches!(v.to_lowercase().as_str(), "1" | "true" | "yes" | "on"));
+        let flag = |name: &str| {
+            var(name).map(|v| matches!(v.to_lowercase().as_str(), "1" | "true" | "yes" | "on"))
+        };
         let mut config = Self {
             production: flag("COURIERS_EG_PRODUCTION")
                 .unwrap_or_else(|| var("APP_ENV").as_deref() == Some("production")),
@@ -282,7 +302,10 @@ impl Config {
 
     /// Merges settings into a carrier's (objects merge key by key; a new carrier is added).
     pub fn carrier(mut self, name: &str, settings: Value) -> Self {
-        let current = self.carriers.entry(name.to_string()).or_insert(Value::Object(Map::new()));
+        let current = self
+            .carriers
+            .entry(name.to_string())
+            .or_insert(Value::Object(Map::new()));
         merge(current, settings);
         self
     }
@@ -347,7 +370,9 @@ fn merge(target: &mut Value, overlay: Value) {
         (Value::Object(target), Value::Object(overlay)) => {
             for (key, value) in overlay {
                 match target.get_mut(&key) {
-                    Some(existing) if existing.is_object() && value.is_object() => merge(existing, value),
+                    Some(existing) if existing.is_object() && value.is_object() => {
+                        merge(existing, value)
+                    }
                     _ => {
                         target.insert(key, value);
                     }
@@ -379,7 +404,9 @@ impl Settings {
 
     /// A value as text, `None` when missing, null or empty.
     pub fn text(&self, key: &str) -> Option<String> {
-        self.get(key).map(json::to_text).filter(|text| !text.is_empty())
+        self.get(key)
+            .map(json::to_text)
+            .filter(|text| !text.is_empty())
     }
 
     /// The settings as a JSON object.

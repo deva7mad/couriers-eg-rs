@@ -81,36 +81,70 @@ impl ConfigurableProvider {
     }
 
     fn context(&self, mut values: Map<String, Value>) -> Map<String, Value> {
-        values.insert("sender".into(), self.ctx.settings.get("sender").cloned().unwrap_or(Value::Null));
+        values.insert(
+            "sender".into(),
+            self.ctx
+                .settings
+                .get("sender")
+                .cloned()
+                .unwrap_or(Value::Null),
+        );
         let settings: Map<String, Value> = self
             .ctx
             .settings
             .as_map()
             .iter()
-            .filter(|(key, _)| !matches!(key.as_str(), "auth" | "webhook" | "endpoints" | "statuses" | "rate_card"))
+            .filter(|(key, _)| {
+                !matches!(
+                    key.as_str(),
+                    "auth" | "webhook" | "endpoints" | "statuses" | "rate_card"
+                )
+            })
             .map(|(k, v)| (k.clone(), v.clone()))
             .collect();
         values.insert("settings".into(), Value::Object(settings));
         values
     }
 
-    fn lookup_context(&self, tracking_number: &str, external_id: Option<&str>) -> Map<String, Value> {
+    fn lookup_context(
+        &self,
+        tracking_number: &str,
+        external_id: Option<&str>,
+    ) -> Map<String, Value> {
         let mut values = Map::new();
         values.insert("trackingNumber".into(), tracking_number.into());
-        values.insert("externalId".into(), external_id.map_or(Value::Null, Value::from));
+        values.insert(
+            "externalId".into(),
+            external_id.map_or(Value::Null, Value::from),
+        );
         self.context(values)
     }
 
-    async fn call(&self, operation: &str, endpoint: &Map<String, Value>, context: &Map<String, Value>) -> Result<CarrierResponse> {
-        let base = self.ctx.optional("base_url").ok_or_else(|| CarrierError::not_configured(&self.ctx.name))?;
+    async fn call(
+        &self,
+        operation: &str,
+        endpoint: &Map<String, Value>,
+        context: &Map<String, Value>,
+    ) -> Result<CarrierResponse> {
+        let base = self
+            .ctx
+            .optional("base_url")
+            .ok_or_else(|| CarrierError::not_configured(&self.ctx.name))?;
         let method = endpoint
             .get("method")
             .map(json::to_text)
             .unwrap_or_else(|| "GET".into())
             .to_uppercase();
         let method = Method::from_bytes(method.as_bytes()).unwrap_or(Method::GET);
-        let path = Template::path(&endpoint.get("path").map(json::to_text).unwrap_or_default(), context);
-        let url = format!("{}/{}", base.trim_end_matches('/'), path.trim_start_matches('/'));
+        let path = Template::path(
+            &endpoint.get("path").map(json::to_text).unwrap_or_default(),
+            context,
+        );
+        let url = format!(
+            "{}/{}",
+            base.trim_end_matches('/'),
+            path.trim_start_matches('/')
+        );
         let template = endpoint
             .get("body")
             .filter(|b| !b.is_null())
@@ -119,7 +153,8 @@ impl ConfigurableProvider {
             .unwrap_or(Value::Object(Map::new()));
         let body = Template::fill(&template, context);
 
-        let mut request = self.authenticate(CarrierRequest::new(&self.ctx.name, operation, method, url).body(body))?;
+        let mut request = self
+            .authenticate(CarrierRequest::new(&self.ctx.name, operation, method, url).body(body))?;
         if endpoint.get("format").and_then(Value::as_str) == Some("form") {
             request = request.form();
         }
@@ -133,12 +168,23 @@ impl ConfigurableProvider {
                     .map(json::to_text)
                     .unwrap_or_else(|| format!("HTTP {}", response.status)),
             };
-            return Err(CarrierError::refused(format!("{} {operation}: {}", self.ctx.name, json::cut(&message, 300))));
+            return Err(CarrierError::refused(format!(
+                "{} {operation}: {}",
+                self.ctx.name,
+                json::cut(&message, 300)
+            )));
         }
         if let Some(path) = endpoint.get("success").map(json::to_text) {
             if !response.get(&path).is_some_and(json::truthy) {
-                let message = response.get("message").map(json::to_text).unwrap_or_else(|| "refused".into());
-                return Err(CarrierError::refused(format!("{} {operation}: {}", self.ctx.name, json::cut(&message, 300))));
+                let message = response
+                    .get("message")
+                    .map(json::to_text)
+                    .unwrap_or_else(|| "refused".into());
+                return Err(CarrierError::refused(format!(
+                    "{} {operation}: {}",
+                    self.ctx.name,
+                    json::cut(&message, 300)
+                )));
             }
         }
         Ok(response)
@@ -146,37 +192,56 @@ impl ConfigurableProvider {
 
     /// `auth.type`: none, bearer (token), header (name, value), basic (username, password) or query (param, value).
     fn authenticate(&self, request: CarrierRequest) -> Result<CarrierRequest> {
-        let auth = self.ctx.settings.get("auth").cloned().unwrap_or(Value::Null);
+        let auth = self
+            .ctx
+            .settings
+            .get("auth")
+            .cloned()
+            .unwrap_or(Value::Null);
         let value = |key: &str| -> Result<String> {
             auth.get(key)
                 .map(json::to_text)
                 .filter(|v| !v.is_empty())
                 .ok_or_else(|| CarrierError::not_configured(&self.ctx.name))
         };
-        Ok(match auth.get("type").and_then(Value::as_str).unwrap_or("none") {
-            "bearer" => request.bearer(&value("token")?),
-            "header" => request.header(value("name")?, value("value")?),
-            "basic" => request.basic_auth(value("username")?, value("password")?),
-            "query" => request.query(value("param")?, value("value")?),
-            _ => request,
-        })
+        Ok(
+            match auth.get("type").and_then(Value::as_str).unwrap_or("none") {
+                "bearer" => request.bearer(&value("token")?),
+                "header" => request.header(value("name")?, value("value")?),
+                "basic" => request.basic_auth(value("username")?, value("password")?),
+                "query" => request.query(value("param")?, value("value")?),
+                _ => request,
+            },
+        )
     }
 
     /// The value at the endpoint's `key` path in the answer; a refusal when it is missing or empty.
-    fn read(&self, response: &CarrierResponse, endpoint: &Map<String, Value>, key: &str, operation: &str) -> Result<Value> {
+    fn read(
+        &self,
+        response: &CarrierResponse,
+        endpoint: &Map<String, Value>,
+        key: &str,
+        operation: &str,
+    ) -> Result<Value> {
         endpoint
             .get(key)
             .map(json::to_text)
             .and_then(|path| response.get(&path).cloned())
             .filter(|value| value.as_str() != Some(""))
-            .ok_or_else(|| CarrierError::refused(format!("{} {operation}: no `{key}` in the answer", self.ctx.name)))
+            .ok_or_else(|| {
+                CarrierError::refused(format!(
+                    "{} {operation}: no `{key}` in the answer",
+                    self.ctx.name
+                ))
+            })
     }
 
     async fn book(&self, operation: &str, request: &ShipmentRequest) -> Result<BookedShipment> {
         let endpoint = self.endpoint(operation)?;
         let context = self.context(Template::booking_context(request));
         let response = self.call(operation, &endpoint, &context).await?;
-        let tracking = json::to_text(&self.read(&response, &endpoint, "tracking_number", operation)?);
+        let tracking =
+            json::to_text(&self.read(&response, &endpoint, "tracking_number", operation)?);
         let at = |key: &str| {
             endpoint
                 .get(key)
@@ -231,18 +296,35 @@ impl ShippingProvider for ConfigurableProvider {
         self.endpoint("return_pickup").is_ok()
     }
 
-    async fn get_label(&self, tracking_number: &str, external_id: Option<&str>) -> Result<ShippingLabel> {
+    async fn get_label(
+        &self,
+        tracking_number: &str,
+        external_id: Option<&str>,
+    ) -> Result<ShippingLabel> {
         let endpoint = self.endpoint("label")?;
         let response = self
-            .call("label", &endpoint, &self.lookup_context(tracking_number, external_id))
+            .call(
+                "label",
+                &endpoint,
+                &self.lookup_context(tracking_number, external_id),
+            )
             .await?;
-        match endpoint.get("type").and_then(Value::as_str).unwrap_or("pdf") {
-            "url" => Ok(ShippingLabel::link(json::to_text(&self.read(&response, &endpoint, "url", "label")?))),
+        match endpoint
+            .get("type")
+            .and_then(Value::as_str)
+            .unwrap_or("pdf")
+        {
+            "url" => Ok(ShippingLabel::link(json::to_text(
+                &self.read(&response, &endpoint, "url", "label")?,
+            ))),
             "base64" => {
                 let encoded = json::to_text(&self.read(&response, &endpoint, "content", "label")?);
                 match base64_decode(&encoded).filter(|bytes| !bytes.is_empty()) {
                     Some(bytes) => Ok(ShippingLabel::pdf(bytes)),
-                    None => Err(CarrierError::refused(format!("{} label: not base64", self.ctx.name))),
+                    None => Err(CarrierError::refused(format!(
+                        "{} label: not base64",
+                        self.ctx.name
+                    ))),
                 }
             }
             _ => Ok(ShippingLabel::file(
@@ -255,10 +337,18 @@ impl ShippingProvider for ConfigurableProvider {
         }
     }
 
-    async fn track(&self, tracking_number: &str, external_id: Option<&str>) -> Result<TrackingUpdate> {
+    async fn track(
+        &self,
+        tracking_number: &str,
+        external_id: Option<&str>,
+    ) -> Result<TrackingUpdate> {
         let endpoint = self.endpoint("track")?;
         let response = self
-            .call("track", &endpoint, &self.lookup_context(tracking_number, external_id))
+            .call(
+                "track",
+                &endpoint,
+                &self.lookup_context(tracking_number, external_id),
+            )
             .await?;
         let code = json::to_text(&self.read(&response, &endpoint, "status", "track")?);
         let at = |key: &str| {
@@ -278,9 +368,13 @@ impl ShippingProvider for ConfigurableProvider {
 
     async fn cancel(&self, tracking_number: &str, external_id: Option<&str>) -> Result<()> {
         let endpoint = self.endpoint("cancel")?;
-        self.call("cancel", &endpoint, &self.lookup_context(tracking_number, external_id))
-            .await
-            .map(|_| ())
+        self.call(
+            "cancel",
+            &endpoint,
+            &self.lookup_context(tracking_number, external_id),
+        )
+        .await
+        .map(|_| ())
     }
 
     /// `webhook.scheme`: `secret` (the header equals the secret), `hmac_sha256` (hex HMAC of the raw
@@ -297,11 +391,16 @@ impl ShippingProvider for ConfigurableProvider {
             return false;
         }
         let signature = || {
-            let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).expect("HMAC takes a key of any size");
+            let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes())
+                .expect("HMAC takes a key of any size");
             mac.update(&request.body);
             mac.finalize().into_bytes()
         };
-        let expected = match hook.get("scheme").and_then(Value::as_str).unwrap_or("secret") {
+        let expected = match hook
+            .get("scheme")
+            .and_then(Value::as_str)
+            .unwrap_or("secret")
+        {
             "hmac_sha256" => json::hex(&signature()),
             "hmac_sha256_base64" => base64::engine::general_purpose::STANDARD.encode(signature()),
             _ => secret.clone(),
@@ -313,24 +412,47 @@ impl ShippingProvider for ConfigurableProvider {
     fn parse_webhook(&self, request: &WebhookRequest) -> Vec<TrackingUpdate> {
         let hook = self.webhook();
         let body = request.all();
-        let path = |key: &str, default: &str| hook.get(key).map(json::to_text).unwrap_or_else(|| default.into());
+        let path = |key: &str, default: &str| {
+            hook.get(key)
+                .map(json::to_text)
+                .unwrap_or_else(|| default.into())
+        };
         let events = match hook.get("items").map(json::to_text) {
-            Some(items) => json::get(&body, &items).and_then(Value::as_array).cloned().unwrap_or_default(),
+            Some(items) => json::get(&body, &items)
+                .and_then(Value::as_array)
+                .cloned()
+                .unwrap_or_default(),
             None => vec![body.clone()],
         };
         let mut updates = Vec::new();
         for event in &events {
-            let text = |key: &str, default: &str| json::get(event, &path(key, default)).map(json::to_text).unwrap_or_default();
+            let text = |key: &str, default: &str| {
+                json::get(event, &path(key, default))
+                    .map(json::to_text)
+                    .unwrap_or_default()
+            };
             let tracking = text("tracking_number", "tracking_number");
             let code = text("status", "status");
             if tracking.is_empty() || code.is_empty() {
                 continue;
             }
-            let optional = |key: &str| hook.get(key).map(json::to_text).and_then(|p| json::get(event, &p).cloned());
-            let note = optional("note").map(|n| json::to_text(&n)).filter(|n| !n.is_empty());
+            let optional = |key: &str| {
+                hook.get(key)
+                    .map(json::to_text)
+                    .and_then(|p| json::get(event, &p).cloned())
+            };
+            let note = optional("note")
+                .map(|n| json::to_text(&n))
+                .filter(|n| !n.is_empty());
             let at = optional("occurred_at");
-            let id = optional("event_id").map(|id| json::to_text(&id)).filter(|id| !id.is_empty());
-            let at_text = at.as_ref().filter(|v| json::is_scalar(v)).map(json::to_text).unwrap_or_default();
+            let id = optional("event_id")
+                .map(|id| json::to_text(&id))
+                .filter(|id| !id.is_empty());
+            let at_text = at
+                .as_ref()
+                .filter(|v| json::is_scalar(v))
+                .map(json::to_text)
+                .unwrap_or_default();
             let status = self.map_status(&code, note.as_deref());
             updates.push(TrackingUpdate {
                 occurred_at: time(at.as_ref()),

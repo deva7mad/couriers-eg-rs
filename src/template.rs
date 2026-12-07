@@ -78,7 +78,10 @@ impl Template {
         context.insert("reference".into(), text(&request.reference));
         context.insert("receiverName".into(), text(&request.receiver_name));
         context.insert("receiverPhone".into(), text(&request.receiver_phone));
-        context.insert("receiverSecondPhone".into(), optional(&request.receiver_second_phone));
+        context.insert(
+            "receiverSecondPhone".into(),
+            optional(&request.receiver_second_phone),
+        );
         context.insert("receiverEmail".into(), optional(&request.receiver_email));
         context.insert("addressLine".into(), text(&request.address_line));
         context.insert("building".into(), optional(&request.building));
@@ -87,8 +90,14 @@ impl Template {
         context.insert("area".into(), optional(&request.area));
         context.insert("city".into(), text(&request.city));
         context.insert("governorate".into(), optional(&request.governorate));
-        context.insert("latitude".into(), request.latitude.map_or(Value::Null, Value::from));
-        context.insert("longitude".into(), request.longitude.map_or(Value::Null, Value::from));
+        context.insert(
+            "latitude".into(),
+            request.latitude.map_or(Value::Null, Value::from),
+        );
+        context.insert(
+            "longitude".into(),
+            request.longitude.map_or(Value::Null, Value::from),
+        );
         context.insert("description".into(), text(&request.description));
         context.insert("pieces".into(), request.pieces.into());
         Self::insert_money(&mut context, "cashOnDelivery", &request.cash_on_delivery);
@@ -97,7 +106,10 @@ impl Template {
         context.insert("insure".into(), request.insure.into());
         context.insert("waybillNote".into(), text(&request.waybill_note));
         context.insert("locality".into(), optional(&request.locality));
-        context.insert("weightGrams".into(), request.weight_grams.map_or(Value::Null, Value::from));
+        context.insert(
+            "weightGrams".into(),
+            request.weight_grams.map_or(Value::Null, Value::from),
+        );
         context.insert("allowOpen".into(), request.allow_open.into());
         context.insert("courier".into(), optional(&request.courier));
         context.insert(

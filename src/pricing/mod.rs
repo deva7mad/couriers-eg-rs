@@ -113,7 +113,9 @@ impl RateCard {
         let spaced = letters_and_numbers(&evened);
         spaced
             .split(' ')
-            .filter(|word| !word.is_empty() && !matches!(*word, "el" | "al" | "city" | "madinat" | "مدينه"))
+            .filter(|word| {
+                !word.is_empty() && !matches!(*word, "el" | "al" | "city" | "madinat" | "مدينه")
+            })
             .map(|word| {
                 if word.chars().count() > 3 && word.starts_with("ال") {
                     word.chars().skip(2).collect()
@@ -230,14 +232,21 @@ impl Card {
             .collect();
         if let Some(rows) = self.value.get("city_zones").and_then(Value::as_array) {
             for row in rows {
-                let names = row.get("names").and_then(Value::as_array).cloned().unwrap_or_default();
+                let names = row
+                    .get("names")
+                    .and_then(Value::as_array)
+                    .cloned()
+                    .unwrap_or_default();
                 for name in names {
                     let name = RateCard::normalize(&json::to_text(&name));
                     if name.is_empty() {
                         continue;
                     }
                     let prefix = format!("{name} ");
-                    if typed.iter().any(|locality| *locality == name || locality.starts_with(&prefix)) {
+                    if typed
+                        .iter()
+                        .any(|locality| *locality == name || locality.starts_with(&prefix))
+                    {
                         return Some(row.get("zone").map(json::to_text).unwrap_or_default());
                     }
                 }

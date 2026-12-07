@@ -7,7 +7,10 @@ use chrono::{FixedOffset, NaiveDate};
 
 use crate::cache::Cache;
 use crate::config::Settings;
-use crate::data::{BookedShipment, Parcel, PickupRequest, PickupState, Quote, ShipmentRequest, ShippingLabel, TrackingUpdate};
+use crate::data::{
+    BookedShipment, Parcel, PickupRequest, PickupState, Quote, ShipmentRequest, ShippingLabel,
+    TrackingUpdate,
+};
 use crate::error::{CarrierError, Result};
 use crate::http::{CarrierHttp, CarrierResponse};
 use crate::json;
@@ -38,7 +41,10 @@ pub trait ShippingProvider: Send + Sync {
     /// Book a pickup of a returned parcel from the customer, back to you. Only carriers that
     /// document one implement it.
     async fn create_return_pickup(&self, _request: &ShipmentRequest) -> Result<BookedShipment> {
-        Err(CarrierError::not_implemented(self.name(), "createReturnPickup"))
+        Err(CarrierError::not_implemented(
+            self.name(),
+            "createReturnPickup",
+        ))
     }
 
     /// Whether [`ShippingProvider::create_return_pickup`] is more than the default refusal.
@@ -47,10 +53,18 @@ pub trait ShippingProvider: Send + Sync {
     }
 
     /// The label / airway bill to print and stick on the parcel.
-    async fn get_label(&self, tracking_number: &str, external_id: Option<&str>) -> Result<ShippingLabel>;
+    async fn get_label(
+        &self,
+        tracking_number: &str,
+        external_id: Option<&str>,
+    ) -> Result<ShippingLabel>;
 
     /// The latest status, for polling and for carriers that don't push.
-    async fn track(&self, tracking_number: &str, external_id: Option<&str>) -> Result<TrackingUpdate>;
+    async fn track(
+        &self,
+        tracking_number: &str,
+        external_id: Option<&str>,
+    ) -> Result<TrackingUpdate>;
 
     /// Call the parcel off at the carrier.
     async fn cancel(&self, tracking_number: &str, external_id: Option<&str>) -> Result<()>;
@@ -143,8 +157,14 @@ impl CarrierContext {
 
     /// Ours for a carrier code: your override, else the carrier's `table`, else `Unknown`, which the
     /// learner remembers with a suggested mapping for an admin to confirm.
-    pub fn map_status(&self, code: &str, table: &[(&str, TrackingStatus)], note: Option<&str>) -> TrackingStatus {
-        self.learner.map(&self.name, code, lookup(table, code), note)
+    pub fn map_status(
+        &self,
+        code: &str,
+        table: &[(&str, TrackingStatus)],
+        note: Option<&str>,
+    ) -> TrackingStatus {
+        self.learner
+            .map(&self.name, code, lookup(table, code), note)
     }
 
     /// The contract's rate card, if the carrier has one.
@@ -162,18 +182,30 @@ impl CarrierContext {
 
     /// A 4xx: the carrier refused, trying again won't help. Its message (never our payload) goes to
     /// the admin: `message`, else the answer's `message` / `msg` / `detail` / `ErrorDescription`.
-    pub fn refused(&self, response: &CarrierResponse, operation: &str, message: Option<String>) -> CarrierError {
+    pub fn refused(
+        &self,
+        response: &CarrierResponse,
+        operation: &str,
+        message: Option<String>,
+    ) -> CarrierError {
         let message = message.unwrap_or_else(|| {
             ["message", "msg", "detail", "ErrorDescription"]
                 .iter()
                 .find_map(|key| response.get(key).map(json::to_text))
                 .unwrap_or_else(|| format!("HTTP {}", response.status))
         });
-        CarrierError::refused(format!("{} {operation}: {}", self.name, json::cut(&message, 300)))
+        CarrierError::refused(format!(
+            "{} {operation}: {}",
+            self.name,
+            json::cut(&message, 300)
+        ))
     }
 }
 
 /// A code's status in a carrier's table.
 pub fn lookup(table: &[(&str, TrackingStatus)], code: &str) -> Option<TrackingStatus> {
-    table.iter().find(|(c, _)| *c == code).map(|(_, status)| *status)
+    table
+        .iter()
+        .find(|(c, _)| *c == code)
+        .map(|(_, status)| *status)
 }

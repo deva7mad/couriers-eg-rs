@@ -18,12 +18,23 @@ pub struct SideUpRateCard {
 impl SideUpRateCard {
     /// The card from its JSON (see [`crate::pricing`]).
     pub fn new(card: Value) -> Self {
-        Self { card: Card::new(card) }
+        Self {
+            card: Card::new(card),
+        }
     }
 
     /// The price list's columns, in its order.
     pub fn zone_options() -> &'static [&'static str] {
-        &["cairo_giza", "alexandria", "canal", "delta", "central", "upper", "borders", "red_sea"]
+        &[
+            "cairo_giza",
+            "alexandria",
+            "canal",
+            "delta",
+            "central",
+            "upper",
+            "borders",
+            "red_sea",
+        ]
     }
 
     /// The zone the parcel falls in, `None` when not served.
@@ -90,7 +101,11 @@ impl SideUpRateCard {
 
     fn cod_fee(&self, courier: &str, cod: i64) -> i64 {
         let fedex = courier == "fedex";
-        let free_up_to = self.card.fee(if fedex { "fedex_cod_free_up_to" } else { "cod_free_up_to" });
+        let free_up_to = self.card.fee(if fedex {
+            "fedex_cod_free_up_to"
+        } else {
+            "cod_free_up_to"
+        });
         if cod <= minor(free_up_to) {
             return 0;
         }

@@ -18,7 +18,9 @@ pub struct JntRateCard {
 impl JntRateCard {
     /// The card from its JSON (see [`crate::pricing`]).
     pub fn new(card: Value) -> Self {
-        Self { card: Card::new(card) }
+        Self {
+            card: Card::new(card),
+        }
     }
 
     /// The zone ids this contract has, in order.
@@ -40,7 +42,11 @@ impl JntRateCard {
         if cod > minor(self.card.fee("cod_max")) {
             return Quote::unavailable("jnt", "cod_over_limit", None, Some(zone));
         }
-        let rate = self.card.value.get("rates").and_then(|rates| rates.get(&zone));
+        let rate = self
+            .card
+            .value
+            .get("rates")
+            .and_then(|rates| rates.get(&zone));
         let first_kg = rate
             .filter(|rate| rate.is_object())
             .and_then(|rate| rate.get("first_kg"))
@@ -50,7 +56,8 @@ impl JntRateCard {
         };
 
         let kilos = kilos(parcel.weight_grams).max(1);
-        let base = minor(json::to_f64(Some(first_kg))) + (kilos - 1) * minor(json::to_f64(rate.get("extra_kg")));
+        let base = minor(json::to_f64(Some(first_kg)))
+            + (kilos - 1) * minor(json::to_f64(rate.get("extra_kg")));
         let shipping = percent_of(base, self.kind_percent(parcel.kind));
 
         let cod_fee = if cod <= 0 {
@@ -62,7 +69,10 @@ impl JntRateCard {
         };
         let insurance = if parcel.insure {
             percent_of(
-                parcel.declared_value.minor.min(minor(self.card.fee("insurance_cover"))),
+                parcel
+                    .declared_value
+                    .minor
+                    .min(minor(self.card.fee("insurance_cover"))),
                 self.card.fee("insurance_percent"),
             )
         } else {
@@ -70,7 +80,10 @@ impl JntRateCard {
         };
         let mut lines = vec![
             ("shipping", shipping),
-            ("postal", percent_of(shipping, self.card.fee("postal_percent"))),
+            (
+                "postal",
+                percent_of(shipping, self.card.fee("postal_percent")),
+            ),
             ("cod", cod_fee),
             ("insurance", insurance),
         ];

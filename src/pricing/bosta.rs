@@ -19,7 +19,9 @@ pub struct BostaRateCard {
 impl BostaRateCard {
     /// The card from its JSON (see [`crate::pricing`]).
     pub fn new(card: Value) -> Self {
-        Self { card: Card::new(card) }
+        Self {
+            card: Card::new(card),
+        }
     }
 
     /// The zone ids this contract has, in order.
@@ -47,13 +49,27 @@ impl BostaRateCard {
         let cod = (parcel.cash_on_delivery.minor - minor(self.card.fee("cod_free_up_to"))).max(0);
         let mut lines = vec![
             ("shipping", minor(json::to_f64(Some(price)))),
-            ("size", minor(self.card.fee(&format!("size_{}", parcel.size.as_str())))),
+            (
+                "size",
+                minor(self.card.fee(&format!("size_{}", parcel.size.as_str()))),
+            ),
             ("cod", percent_of(cod, self.card.fee("cod_percent"))),
             (
                 "insurance",
-                if parcel.insure { self.insurance(parcel.declared_value.minor) } else { 0 },
+                if parcel.insure {
+                    self.insurance(parcel.declared_value.minor)
+                } else {
+                    0
+                },
             ),
-            ("open", if parcel.allow_open { minor(self.card.fee("open_fee")) } else { 0 }),
+            (
+                "open",
+                if parcel.allow_open {
+                    minor(self.card.fee("open_fee"))
+                } else {
+                    0
+                },
+            ),
         ];
         let subtotal: i64 = lines.iter().map(|(_, m)| m).sum();
         lines.push(("vat", percent_of(subtotal, self.card.fee("vat_percent"))));

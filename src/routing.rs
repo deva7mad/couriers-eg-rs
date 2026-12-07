@@ -42,7 +42,10 @@ impl Candidate {
 
     /// Its total in minor units, when priced.
     pub fn total_minor(&self) -> Option<i64> {
-        self.quote.as_ref().and_then(Quote::total).map(|total| total.minor)
+        self.quote
+            .as_ref()
+            .and_then(Quote::total)
+            .map(|total| total.minor)
     }
 
     fn skip(&self, reason: &str) -> Self {
@@ -69,7 +72,9 @@ pub enum Strategy {
 
 impl Strategy {
     /// A strategy from your own score.
-    pub fn score(score: impl Fn(&Candidate, &Parcel) -> Option<f64> + Send + Sync + 'static) -> Self {
+    pub fn score(
+        score: impl Fn(&Candidate, &Parcel) -> Option<f64> + Send + Sync + 'static,
+    ) -> Self {
         Strategy::Score(Arc::new(score))
     }
 
@@ -201,7 +206,10 @@ impl CourierRouter {
         S: AsRef<str>,
     {
         Self {
-            carriers: carriers.into_iter().map(|c| c.as_ref().to_string()).collect(),
+            carriers: carriers
+                .into_iter()
+                .map(|c| c.as_ref().to_string())
+                .collect(),
             ..self.clone()
         }
     }
@@ -215,12 +223,18 @@ impl CourierRouter {
     }
 
     /// Rank by your own score, lowest first; `None` rules the candidate out.
-    pub fn score(&self, score: impl Fn(&Candidate, &Parcel) -> Option<f64> + Send + Sync + 'static) -> Self {
+    pub fn score(
+        &self,
+        score: impl Fn(&Candidate, &Parcel) -> Option<f64> + Send + Sync + 'static,
+    ) -> Self {
         self.strategy(Strategy::score(score))
     }
 
     /// Rule candidates out: `false` rejects one (e.g. no carrier without COD for cash on delivery).
-    pub fn only(&self, filter: impl Fn(&Candidate, &Parcel) -> bool + Send + Sync + 'static) -> Self {
+    pub fn only(
+        &self,
+        filter: impl Fn(&Candidate, &Parcel) -> bool + Send + Sync + 'static,
+    ) -> Self {
         Self {
             filter: Some(Arc::new(filter)),
             ..self.clone()
@@ -235,7 +249,11 @@ impl CourierRouter {
         for (order, candidate) in self.collect(parcel).await?.into_iter().enumerate() {
             if candidate.skipped.is_some() {
                 skipped.push(candidate);
-            } else if self.filter.as_ref().is_some_and(|filter| !filter(&candidate, parcel)) {
+            } else if self
+                .filter
+                .as_ref()
+                .is_some_and(|filter| !filter(&candidate, parcel))
+            {
                 skipped.push(candidate.skip("rejected"));
             } else if self.is_cooling_down(&candidate.carrier).await {
                 cooling.push((order, candidate));
@@ -276,7 +294,11 @@ impl CourierRouter {
             let attempt = async {
                 let provider = self.couriers.carrier(&candidate.carrier)?;
                 match &candidate.courier {
-                    Some(courier) => provider.create_shipment(&request.with_courier(courier)).await,
+                    Some(courier) => {
+                        provider
+                            .create_shipment(&request.with_courier(courier))
+                            .await
+                    }
                     None => provider.create_shipment(request).await,
                 }
             };
@@ -296,7 +318,11 @@ impl CourierRouter {
                 }
             }
         }
-        Err(NoCarrierAvailable { candidates, failures }.into_error())
+        Err(NoCarrierAvailable {
+            candidates,
+            failures,
+        }
+        .into_error())
     }
 
     /// One per carrier, or per courier behind an aggregator, in the given order.
@@ -310,8 +336,9 @@ impl CourierRouter {
                         candidates.push(Candidate {
                             carrier: carrier.clone(),
                             courier: quote.courier.clone(),
-                            skipped: (!quote.available)
-                                .then(|| quote.reason.clone().unwrap_or_else(|| "unavailable".into())),
+                            skipped: (!quote.available).then(|| {
+                                quote.reason.clone().unwrap_or_else(|| "unavailable".into())
+                            }),
                             quote: Some(quote),
                         });
                     }
@@ -328,7 +355,12 @@ impl CourierRouter {
         Ok(candidates)
     }
 
-    fn rank(&self, mut usable: Vec<(usize, Candidate)>, parcel: &Parcel, skipped: &mut Vec<Candidate>) -> Vec<Candidate> {
+    fn rank(
+        &self,
+        mut usable: Vec<(usize, Candidate)>,
+        parcel: &Parcel,
+        skipped: &mut Vec<Candidate>,
+    ) -> Vec<Candidate> {
         match &self.strategy {
             Strategy::Score(score) => {
                 let mut scored = Vec::new();
@@ -342,7 +374,9 @@ impl CourierRouter {
                 scored.into_iter().map(|(_, _, c)| c).collect()
             }
             Strategy::Cheapest => {
-                usable.sort_by_key(|(order, c)| (!c.is_priced(), c.total_minor().unwrap_or(i64::MAX), *order));
+                usable.sort_by_key(|(order, c)| {
+                    (!c.is_priced(), c.total_minor().unwrap_or(i64::MAX), *order)
+                });
                 usable.into_iter().map(|(_, c)| c).collect()
             }
             Strategy::Priority => {
@@ -381,7 +415,11 @@ impl CourierRouter {
         if seconds > 0 {
             self.couriers
                 .cache()
-                .put(&cooldown_key(carrier), Value::Bool(true), Some(Duration::from_secs(seconds)))
+                .put(
+                    &cooldown_key(carrier),
+                    Value::Bool(true),
+                    Some(Duration::from_secs(seconds)),
+                )
                 .await;
         }
     }

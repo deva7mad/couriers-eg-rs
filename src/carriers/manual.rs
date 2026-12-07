@@ -38,11 +38,19 @@ impl ShippingProvider for ManualProvider {
         Err(self.by_hand("createShipment"))
     }
 
-    async fn get_label(&self, _tracking_number: &str, _external_id: Option<&str>) -> Result<ShippingLabel> {
+    async fn get_label(
+        &self,
+        _tracking_number: &str,
+        _external_id: Option<&str>,
+    ) -> Result<ShippingLabel> {
         Err(self.by_hand("getLabel"))
     }
 
-    async fn track(&self, _tracking_number: &str, _external_id: Option<&str>) -> Result<TrackingUpdate> {
+    async fn track(
+        &self,
+        _tracking_number: &str,
+        _external_id: Option<&str>,
+    ) -> Result<TrackingUpdate> {
         Err(self.by_hand("track"))
     }
 

@@ -35,15 +35,23 @@ impl WebhookRequest {
     ) -> Self {
         Self {
             method: method.into(),
-            headers: headers.into_iter().map(|(k, v)| (k.into(), v.into())).collect(),
+            headers: headers
+                .into_iter()
+                .map(|(k, v)| (k.into(), v.into()))
+                .collect(),
             body,
         }
     }
 
     /// A JSON POST with extra headers (handy in tests).
-    pub fn json<K: Into<String>, V: Into<String>>(body: &Value, headers: impl IntoIterator<Item = (K, V)>) -> Self {
+    pub fn json<K: Into<String>, V: Into<String>>(
+        body: &Value,
+        headers: impl IntoIterator<Item = (K, V)>,
+    ) -> Self {
         let mut request = Self::new("POST", headers, body.to_string().into_bytes());
-        request.headers.push(("Content-Type".into(), "application/json".into()));
+        request
+            .headers
+            .push(("Content-Type".into(), "application/json".into()));
         request
     }
 
@@ -131,7 +139,10 @@ impl Couriers {
         request: &WebhookRequest,
         mut on_update: impl FnMut(TrackingUpdated),
     ) -> WebhookResponse {
-        let refuse = |status: u16| WebhookResponse { status, body: json!({}) };
+        let refuse = |status: u16| WebhookResponse {
+            status,
+            body: json!({}),
+        };
         if !self.supports(carrier) {
             return refuse(404);
         }
@@ -155,7 +166,9 @@ impl Couriers {
         }
         WebhookResponse {
             status: 200,
-            body: provider.webhook_acknowledgement().unwrap_or_else(|| json!({})),
+            body: provider
+                .webhook_acknowledgement()
+                .unwrap_or_else(|| json!({})),
         }
     }
 }

@@ -4,7 +4,10 @@ use reqwest::Method;
 use serde_json::{json, Map, Value};
 
 use super::{base64_decode, from_millis, major, md5_hex, noted, plain_place_name, ALLOW_OPEN_NOTE};
-use crate::data::{BookedShipment, Parcel, PickupRequest, PickupState, Quote, ShipmentRequest, ShippingLabel, TrackingUpdate};
+use crate::data::{
+    BookedShipment, Parcel, PickupRequest, PickupState, Quote, ShipmentRequest, ShippingLabel,
+    TrackingUpdate,
+};
 use crate::error::{CarrierError, Result};
 use crate::http::{CarrierRequest, CarrierResponse};
 use crate::json;
@@ -24,11 +27,32 @@ const PICKUP_OFF: &[&str] = &["Canceled", "Cancelled", "Exception", "Failed"];
 
 /// Our governorate → Bosta's city `code` (GET /cities).
 const CITY_CODES: &[(&str, &str)] = &[
-    ("cairo", "EG-01"), ("alexandria", "EG-02"), ("beheira", "EG-04"), ("dakahlia", "EG-05"), ("qalyubia", "EG-06"),
-    ("gharbia", "EG-07"), ("kafr_el_sheikh", "EG-08"), ("monufia", "EG-09"), ("sharqia", "EG-10"), ("ismailia", "EG-11"),
-    ("suez", "EG-12"), ("port_said", "EG-13"), ("damietta", "EG-14"), ("faiyum", "EG-15"), ("beni_suef", "EG-16"),
-    ("asyut", "EG-17"), ("sohag", "EG-18"), ("minya", "EG-19"), ("qena", "EG-20"), ("aswan", "EG-21"), ("luxor", "EG-22"),
-    ("red_sea", "EG-23"), ("new_valley", "EG-24"), ("giza", "EG-25"), ("south_sinai", "EG-26"), ("north_sinai", "EG-27"),
+    ("cairo", "EG-01"),
+    ("alexandria", "EG-02"),
+    ("beheira", "EG-04"),
+    ("dakahlia", "EG-05"),
+    ("qalyubia", "EG-06"),
+    ("gharbia", "EG-07"),
+    ("kafr_el_sheikh", "EG-08"),
+    ("monufia", "EG-09"),
+    ("sharqia", "EG-10"),
+    ("ismailia", "EG-11"),
+    ("suez", "EG-12"),
+    ("port_said", "EG-13"),
+    ("damietta", "EG-14"),
+    ("faiyum", "EG-15"),
+    ("beni_suef", "EG-16"),
+    ("asyut", "EG-17"),
+    ("sohag", "EG-18"),
+    ("minya", "EG-19"),
+    ("qena", "EG-20"),
+    ("aswan", "EG-21"),
+    ("luxor", "EG-22"),
+    ("red_sea", "EG-23"),
+    ("new_valley", "EG-24"),
+    ("giza", "EG-25"),
+    ("south_sinai", "EG-26"),
+    ("north_sinai", "EG-27"),
     ("matrouh", "EG-28"),
 ];
 
@@ -53,10 +77,10 @@ const STATUS_MAP: &[(&str, TrackingStatus)] = &[
     ("60", TrackingStatus::Returned),       // Returned to stock
     ("100", TrackingStatus::Lost),
     ("101", TrackingStatus::Damaged),
-    ("102", TrackingStatus::OnHold),        // Investigation
-    ("103", TrackingStatus::OnHold),        // Awaiting your action
-    ("104", TrackingStatus::Unknown),       // Archived
-    ("105", TrackingStatus::OnHold),        // On hold
+    ("102", TrackingStatus::OnHold),  // Investigation
+    ("103", TrackingStatus::OnHold),  // Awaiting your action
+    ("104", TrackingStatus::Unknown), // Archived
+    ("105", TrackingStatus::OnHold),  // On hold
 ];
 
 /// Bosta, from its official OpenAPI spec (<https://docs.bosta.co/api/api.yaml>, v2.0.0) and how-to
@@ -98,11 +122,18 @@ impl BostaProvider {
     }
 
     fn request(&self, operation: &str, method: Method, path: &str) -> Result<CarrierRequest> {
-        Ok(CarrierRequest::new(&self.ctx.name, operation, method, self.ctx.url(path)?)
-            .header("Authorization", self.ctx.setting("api_key")?))
+        Ok(
+            CarrierRequest::new(&self.ctx.name, operation, method, self.ctx.url(path)?)
+                .header("Authorization", self.ctx.setting("api_key")?),
+        )
     }
 
-    async fn book(&self, request: &ShipmentRequest, kind: i64, operation: &str) -> Result<BookedShipment> {
+    async fn book(
+        &self,
+        request: &ShipmentRequest,
+        kind: i64,
+        operation: &str,
+    ) -> Result<BookedShipment> {
         let name = request.receiver_name.trim();
         let (first, last) = match name.split_once(' ') {
             Some((first, last)) => (first.to_string(), Some(last.to_string())),
@@ -122,7 +153,10 @@ impl BostaProvider {
         let receiver = json!({
             "firstName": first, "lastName": last, "phone": request.receiver_phone, "secondPhone": request.receiver_second_phone,
         });
-        let receiver = json::filter_object(receiver.as_object().cloned().unwrap_or_default(), json::truthy);
+        let receiver = json::filter_object(
+            receiver.as_object().cloned().unwrap_or_default(),
+            json::truthy,
+        );
         let allow_open = request.allow_open && !returning;
 
         let body = json!({
@@ -145,19 +179,35 @@ impl BostaProvider {
             } else { Value::Null },
             "businessLocationId": self.ctx.optional("business_location_id"),
         });
-        let body = json::filter_object(body.as_object().cloned().unwrap_or_default(), json::not_null);
+        let body = json::filter_object(
+            body.as_object().cloned().unwrap_or_default(),
+            json::not_null,
+        );
 
         let response = self
             .ctx
             .http
-            .send(self.request(operation, Method::POST, "deliveries?apiVersion=1")?.body(body))
+            .send(
+                self.request(operation, Method::POST, "deliveries?apiVersion=1")?
+                    .body(body),
+            )
             .await?;
-        let tracking = response.get("data.trackingNumber").filter(|v| json::truthy(v));
-        if response.failed() || response.get("success") == Some(&Value::Bool(false)) || tracking.is_none() {
+        let tracking = response
+            .get("data.trackingNumber")
+            .filter(|v| json::truthy(v));
+        if response.failed()
+            || response.get("success") == Some(&Value::Bool(false))
+            || tracking.is_none()
+        {
             return Err(self.ctx.refused(&response, operation, None));
         }
         Ok(BookedShipment {
-            external_id: Some(response.get("data._id").map(json::to_text).unwrap_or_default()),
+            external_id: Some(
+                response
+                    .get("data._id")
+                    .map(json::to_text)
+                    .unwrap_or_default(),
+            ),
             tracking_number: tracking.map(json::to_text).unwrap_or_default(),
             label_url: None,
         })
@@ -170,7 +220,11 @@ impl BostaProvider {
             return Ok(Vec::new());
         };
         let districts = self.districts(&city_id).await?;
-        for typed in [&request.locality, &request.area].into_iter().flatten().filter(|t| !t.is_empty()) {
+        for typed in [&request.locality, &request.area]
+            .into_iter()
+            .flatten()
+            .filter(|t| !t.is_empty())
+        {
             if let Some(id) = match_district(&districts, typed) {
                 return Ok(vec![("districtId".into(), json!(id))]);
             }
@@ -181,12 +235,18 @@ impl BostaProvider {
             .find(|t| !t.is_empty())
             .cloned()
             .unwrap_or_else(|| request.city.clone());
-        Ok(vec![("districtName".into(), json!(name)), ("cityId".into(), json!(city_id))])
+        Ok(vec![
+            ("districtName".into(), json!(name)),
+            ("cityId".into(), json!(city_id)),
+        ])
     }
 
     /// Bosta's id for our governorate, by its city code (GET /cities, cached a day).
     async fn city_id(&self, governorate: Option<&str>) -> Result<Option<String>> {
-        let Some(code) = governorate.and_then(|g| CITY_CODES.iter().find(|(ours, _)| *ours == g)).map(|(_, code)| *code) else {
+        let Some(code) = governorate
+            .and_then(|g| CITY_CODES.iter().find(|(ours, _)| *ours == g))
+            .map(|(_, code)| *code)
+        else {
             return Ok(None);
         };
         let key = format!("bosta:cities:{}", md5_hex(&self.ctx.setting("base_url")?));
@@ -207,36 +267,71 @@ impl BostaProvider {
 
     /// One city's districts (GET /cities/{cityId}/districts, cached a day), those Bosta delivers to.
     async fn districts(&self, city_id: &str) -> Result<Vec<Value>> {
-        let key = format!("bosta:districts:{}", md5_hex(&format!("{}{city_id}", self.ctx.setting("base_url")?)));
+        let key = format!(
+            "bosta:districts:{}",
+            md5_hex(&format!("{}{city_id}", self.ctx.setting("base_url")?))
+        );
         let list = self
-            .lookup(&key, "districts", &format!("cities/{city_id}/districts"), |json| {
-                let list = json.get("data")?.as_array()?;
-                Some(Value::Array(
-                    list.iter()
-                        .filter(|d| {
-                            d.is_object()
-                                && d.get("dropOffAvailability") != Some(&Value::Bool(false))
-                                && d.get("districtId").is_some_and(|id| !id.is_null())
-                        })
-                        .cloned()
-                        .collect(),
-                ))
-            })
+            .lookup(
+                &key,
+                "districts",
+                &format!("cities/{city_id}/districts"),
+                |json| {
+                    let list = json.get("data")?.as_array()?;
+                    Some(Value::Array(
+                        list.iter()
+                            .filter(|d| {
+                                d.is_object()
+                                    && d.get("dropOffAvailability") != Some(&Value::Bool(false))
+                                    && d.get("districtId").is_some_and(|id| !id.is_null())
+                            })
+                            .cloned()
+                            .collect(),
+                    ))
+                },
+            )
             .await?;
         Ok(list.as_array().cloned().unwrap_or_default())
     }
 
     /// A reference list from Bosta, kept a day. A failed or odd answer isn't kept and reads as empty:
     /// the booking then goes without the district and Bosta says what it misses.
-    async fn lookup(&self, key: &str, operation: &str, path: &str, read: impl Fn(&Value) -> Option<Value>) -> Result<Value> {
-        if let Some(cached) = self.ctx.cache.get(key).await.filter(|v| v.is_object() || v.is_array()) {
+    async fn lookup(
+        &self,
+        key: &str,
+        operation: &str,
+        path: &str,
+        read: impl Fn(&Value) -> Option<Value>,
+    ) -> Result<Value> {
+        if let Some(cached) = self
+            .ctx
+            .cache
+            .get(key)
+            .await
+            .filter(|v| v.is_object() || v.is_array())
+        {
             return Ok(cached);
         }
-        let response = self.ctx.http.send(self.request(operation, Method::GET, path)?).await?;
-        let list = if response.successful() { response.json().and_then(&read) } else { None };
+        let response = self
+            .ctx
+            .http
+            .send(self.request(operation, Method::GET, path)?)
+            .await?;
+        let list = if response.successful() {
+            response.json().and_then(&read)
+        } else {
+            None
+        };
         match list.filter(json::truthy) {
             Some(list) => {
-                self.ctx.cache.put(key, list.clone(), Some(std::time::Duration::from_secs(86_400))).await;
+                self.ctx
+                    .cache
+                    .put(
+                        key,
+                        list.clone(),
+                        Some(std::time::Duration::from_secs(86_400)),
+                    )
+                    .await;
                 Ok(list)
             }
             None => Ok(Value::Array(Vec::new())),
@@ -266,13 +361,19 @@ impl BostaProvider {
         let date = row
             .get("scheduledDate")
             .and_then(|d| self.pickup_date(d))
-            .or_else(|| row.get("initialScheduledDate").and_then(|d| self.pickup_date(d)));
+            .or_else(|| {
+                row.get("initialScheduledDate")
+                    .and_then(|d| self.pickup_date(d))
+            });
         Some(PickupState {
             id,
             status,
             carrier_state: state,
             date,
-            time_slot: row.get("scheduledTimeSlot").filter(|v| !v.is_null()).map(json::to_text),
+            time_slot: row
+                .get("scheduledTimeSlot")
+                .filter(|v| !v.is_null())
+                .map(json::to_text),
         })
     }
 
@@ -283,7 +384,9 @@ impl BostaProvider {
         let text = text.trim();
         let digits = |range: std::ops::Range<usize>| -> Option<u32> {
             let part = text.get(range)?;
-            part.chars().all(|c| c.is_ascii_digit()).then(|| part.parse().ok())?
+            part.chars()
+                .all(|c| c.is_ascii_digit())
+                .then(|| part.parse().ok())?
         };
         let dash = |i: usize| text.as_bytes().get(i) == Some(&b'-');
         if dash(4) && dash(7) {
@@ -299,9 +402,11 @@ impl BostaProvider {
         let mut words = rest.split(' ');
         let day: u32 = words.next()?.parse().ok()?;
         let month = words.next()?.get(0..3)?.to_lowercase();
-        let month = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
-            .iter()
-            .position(|m| *m == month)? as u32
+        let month = [
+            "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
+        ]
+        .iter()
+        .position(|m| *m == month)? as u32
             + 1;
         let today = Utc::now().with_timezone(&self.ctx.utc_offset).date_naive();
         let date = NaiveDate::from_ymd_opt(today.year(), month, day)?;
@@ -320,11 +425,17 @@ impl BostaProvider {
         }
         let key = format!(
             "bosta:pickup-locations:{}",
-            md5_hex(&format!("{}{}", self.ctx.setting("base_url")?, self.ctx.setting("api_key")?))
+            md5_hex(&format!(
+                "{}{}",
+                self.ctx.setting("base_url")?,
+                self.ctx.setting("api_key")?
+            ))
         );
         let locations = self
             .lookup(&key, "pickup_locations", "pickup-locations", |json| {
-                Some(Value::Array(json.get("data")?.get("list")?.as_array()?.clone()))
+                Some(Value::Array(
+                    json.get("data")?.get("list")?.as_array()?.clone(),
+                ))
             })
             .await?;
         let locations = locations.as_array().cloned().unwrap_or_default();
@@ -336,7 +447,11 @@ impl BostaProvider {
             .and_then(|l| l.get("_id"))
             .filter(|id| !id.is_null())
             .map(json::to_text)
-            .ok_or_else(|| CarrierError::refused("bosta pickup: no business location (Bosta → Settings → Locations)"))
+            .ok_or_else(|| {
+                CarrierError::refused(
+                    "bosta pickup: no business location (Bosta → Settings → Locations)",
+                )
+            })
     }
 }
 
@@ -361,20 +476,36 @@ impl ShippingProvider for BostaProvider {
     /// TODO(bosta): confirm in sandbox that a CRP takes the shopper's address in `dropOffAddress`
     /// and returns to `businessLocationId` / `returnAddress`.
     async fn create_return_pickup(&self, request: &ShipmentRequest) -> Result<BookedShipment> {
-        self.book(request, TYPE_RETURN_PICKUP, "create_return").await
+        self.book(request, TYPE_RETURN_PICKUP, "create_return")
+            .await
     }
 
     fn books_return_pickups(&self) -> bool {
         true
     }
 
-    async fn get_label(&self, tracking_number: &str, _external_id: Option<&str>) -> Result<ShippingLabel> {
-        let body = json!({"trackingNumbers": tracking_number, "requestedAwbType": "A6", "lang": "en"});
-        let response = self.ctx.http.send(self.request("label", Method::POST, "deliveries/mass-awb")?.body(body)).await?;
+    async fn get_label(
+        &self,
+        tracking_number: &str,
+        _external_id: Option<&str>,
+    ) -> Result<ShippingLabel> {
+        let body =
+            json!({"trackingNumbers": tracking_number, "requestedAwbType": "A6", "lang": "en"});
+        let response = self
+            .ctx
+            .http
+            .send(
+                self.request("label", Method::POST, "deliveries/mass-awb")?
+                    .body(body),
+            )
+            .await?;
         if response.failed() {
             return Err(self.ctx.refused(&response, "label", None));
         }
-        let pdf = response.get("data").and_then(Value::as_str).and_then(base64_decode);
+        let pdf = response
+            .get("data")
+            .and_then(Value::as_str)
+            .and_then(base64_decode);
         match pdf {
             Some(pdf) if pdf.starts_with(b"%PDF") => Ok(ShippingLabel::pdf(pdf)),
             _ => Err(CarrierError::refused(
@@ -383,9 +514,20 @@ impl ShippingProvider for BostaProvider {
         }
     }
 
-    async fn track(&self, tracking_number: &str, _external_id: Option<&str>) -> Result<TrackingUpdate> {
-        let path = format!("deliveries/business/{}", json::raw_url_encode(tracking_number));
-        let response = self.ctx.http.send(self.request("track", Method::GET, &path)?).await?;
+    async fn track(
+        &self,
+        tracking_number: &str,
+        _external_id: Option<&str>,
+    ) -> Result<TrackingUpdate> {
+        let path = format!(
+            "deliveries/business/{}",
+            json::raw_url_encode(tracking_number)
+        );
+        let response = self
+            .ctx
+            .http
+            .send(self.request("track", Method::GET, &path)?)
+            .await?;
         if response.failed() {
             return Err(self.ctx.refused(&response, "track", None));
         }
@@ -399,8 +541,15 @@ impl ShippingProvider for BostaProvider {
     }
 
     async fn cancel(&self, tracking_number: &str, _external_id: Option<&str>) -> Result<()> {
-        let path = format!("deliveries/business/{}/terminate", json::raw_url_encode(tracking_number));
-        let response = self.ctx.http.send(self.request("cancel", Method::DELETE, &path)?).await?;
+        let path = format!(
+            "deliveries/business/{}/terminate",
+            json::raw_url_encode(tracking_number)
+        );
+        let response = self
+            .ctx
+            .http
+            .send(self.request("cancel", Method::DELETE, &path)?)
+            .await?;
         self.checked(response, "cancel").map(|_| ())
     }
 
@@ -408,7 +557,9 @@ impl ShippingProvider for BostaProvider {
     /// No secret configured means every call is refused.
     fn verify_webhook(&self, request: &WebhookRequest) -> bool {
         match self.ctx.optional("webhook_secret") {
-            Some(secret) => json::constant_time_eq(&secret, request.header("Authorization").unwrap_or("")),
+            Some(secret) => {
+                json::constant_time_eq(&secret, request.header("Authorization").unwrap_or(""))
+            }
             None => false,
         }
     }
@@ -417,8 +568,12 @@ impl ShippingProvider for BostaProvider {
     /// state and Bosta's `timeStamp` (epoch ms), which together identify one change.
     fn parse_webhook(&self, request: &WebhookRequest) -> Vec<TrackingUpdate> {
         let input = |key: &str| request.input(key);
-        let tracking = input("trackingNumber").map(|v| json::to_text(&v)).unwrap_or_default();
-        let state = input("state").map(|v| json::to_text(&v)).unwrap_or_default();
+        let tracking = input("trackingNumber")
+            .map(|v| json::to_text(&v))
+            .unwrap_or_default();
+        let state = input("state")
+            .map(|v| json::to_text(&v))
+            .unwrap_or_default();
         if tracking.is_empty() || state.is_empty() {
             return Vec::new();
         }
@@ -427,11 +582,19 @@ impl ShippingProvider for BostaProvider {
             .as_ref()
             .and_then(|v| json::to_text(v).parse::<f64>().ok())
             .and_then(|ms| from_millis(ms as i64));
-        let id = input("_id").filter(json::truthy).map(|v| json::to_text(&v)).unwrap_or_else(|| tracking.clone());
-        let reason = input("exceptionReason").filter(json::truthy).map(|v| json::cut(&json::to_text(&v), 200));
+        let id = input("_id")
+            .filter(json::truthy)
+            .map(|v| json::to_text(&v))
+            .unwrap_or_else(|| tracking.clone());
+        let reason = input("exceptionReason")
+            .filter(json::truthy)
+            .map(|v| json::cut(&json::to_text(&v), 200));
         let status = self.ctx.map_status(&state, STATUS_MAP, None);
         vec![TrackingUpdate {
-            event_key: Some(format!("{id}:{state}:{}", timestamp.as_ref().map(json::to_text).unwrap_or_default())),
+            event_key: Some(format!(
+                "{id}:{state}:{}",
+                timestamp.as_ref().map(json::to_text).unwrap_or_default()
+            )),
             occurred_at,
             note: reason,
             ..TrackingUpdate::new(tracking, state, status)
@@ -455,11 +618,22 @@ impl SchedulesPickups for BostaProvider {
         let response = self
             .ctx
             .http
-            .send(self.request("pickup_dates", Method::GET, "pickups/available-dates?days=5")?)
+            .send(self.request(
+                "pickup_dates",
+                Method::GET,
+                "pickups/available-dates?days=5",
+            )?)
             .await?;
         let response = self.checked(response, "pickup_dates")?;
-        let days = response.get("data").and_then(Value::as_array).cloned().unwrap_or_default();
-        Ok(days.iter().filter_map(|day| self.pickup_date(day)).collect())
+        let days = response
+            .get("data")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        Ok(days
+            .iter()
+            .filter_map(|day| self.pickup_date(day))
+            .collect())
     }
 
     /// The business's open pickup requests (GET /pickups, newest first), one of them for that day;
@@ -468,10 +642,18 @@ impl SchedulesPickups for BostaProvider {
         let response = self
             .ctx
             .http
-            .send(self.request("pickups", Method::GET, "pickups?page=1&limit=50&sortBy=-updatedAt")?)
+            .send(self.request(
+                "pickups",
+                Method::GET,
+                "pickups?page=1&limit=50&sortBy=-updatedAt",
+            )?)
             .await?;
         let response = self.checked(response, "pickups")?;
-        let rows = response.get("data.list").and_then(Value::as_array).cloned().unwrap_or_default();
+        let rows = response
+            .get("data.list")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
         Ok(rows
             .iter()
             .filter(|row| row.is_object())
@@ -482,7 +664,10 @@ impl SchedulesPickups for BostaProvider {
     /// POST /pickups: the courier comes to the business location on that day.
     async fn request_pickup(&self, request: &PickupRequest) -> Result<PickupState> {
         let contact = json::filter_object(
-            json!({"name": request.contact_name, "phone": request.contact_phone}).as_object().cloned().unwrap_or_default(),
+            json!({"name": request.contact_name, "phone": request.contact_phone})
+                .as_object()
+                .cloned()
+                .unwrap_or_default(),
             json::truthy,
         );
         let body = json!({
@@ -496,22 +681,47 @@ impl SchedulesPickups for BostaProvider {
             "trackingNumbers": if request.tracking_numbers.is_empty() { Value::Null } else { json!(request.tracking_numbers) },
         });
         let body = json::filter_object(body.as_object().cloned().unwrap_or_default(), |v| {
-            json::filled(v) && v.as_array().map_or(true, |a| !a.is_empty()) && v.as_object().map_or(true, |o| !o.is_empty())
+            json::filled(v)
+                && v.as_array().map_or(true, |a| !a.is_empty())
+                && v.as_object().map_or(true, |o| !o.is_empty())
         });
-        let response = self.ctx.http.send(self.request("pickup_create", Method::POST, "pickups")?.body(body)).await?;
-        let state = response.get("data").filter(|d| d.is_object()).and_then(|d| self.read_pickup(d));
+        let response = self
+            .ctx
+            .http
+            .send(
+                self.request("pickup_create", Method::POST, "pickups")?
+                    .body(body),
+            )
+            .await?;
+        let state = response
+            .get("data")
+            .filter(|d| d.is_object())
+            .and_then(|d| self.read_pickup(d));
         match state {
-            Some(state) if !response.failed() && response.get("success") != Some(&Value::Bool(false)) => Ok(state),
+            Some(state)
+                if !response.failed() && response.get("success") != Some(&Value::Bool(false)) =>
+            {
+                Ok(state)
+            }
             _ => Err(self.ctx.refused(&response, "pickup_create", None)),
         }
     }
 
     async fn pickup_state(&self, id: &str) -> Result<PickupState> {
         let path = format!("pickups/{}", json::raw_url_encode(id));
-        let response = self.ctx.http.send(self.request("pickup_view", Method::GET, &path)?).await?;
+        let response = self
+            .ctx
+            .http
+            .send(self.request("pickup_view", Method::GET, &path)?)
+            .await?;
         // a pickup called off is deleted, not marked: Bosta then answers 400 "Pickup request with id: … is not found."
         if response.status == 400
-            && response.get("message").map(json::to_text).unwrap_or_default().to_lowercase().contains("not found")
+            && response
+                .get("message")
+                .map(json::to_text)
+                .unwrap_or_default()
+                .to_lowercase()
+                .contains("not found")
         {
             return Ok(PickupState {
                 id: id.into(),
@@ -521,7 +731,10 @@ impl SchedulesPickups for BostaProvider {
                 time_slot: None,
             });
         }
-        let state = response.get("data").filter(|d| d.is_object()).and_then(|d| self.read_pickup(d));
+        let state = response
+            .get("data")
+            .filter(|d| d.is_object())
+            .and_then(|d| self.read_pickup(d));
         match state {
             Some(state) if !response.failed() => Ok(state),
             _ => Err(self.ctx.refused(&response, "pickup_view", None)),
@@ -530,7 +743,11 @@ impl SchedulesPickups for BostaProvider {
 
     async fn cancel_pickup(&self, id: &str) -> Result<()> {
         let path = format!("pickups/{}", json::raw_url_encode(id));
-        let response = self.ctx.http.send(self.request("pickup_cancel", Method::DELETE, &path)?).await?;
+        let response = self
+            .ctx
+            .http
+            .send(self.request("pickup_cancel", Method::DELETE, &path)?)
+            .await?;
         self.checked(response, "pickup_cancel").map(|_| ())
     }
 }
@@ -542,11 +759,15 @@ fn match_district(districts: &[Value], typed: &str) -> Option<String> {
     if needle.is_empty() {
         return None;
     }
-    for keys in [["districtName", "districtOtherName"], ["zoneName", "zoneOtherName"]] {
+    for keys in [
+        ["districtName", "districtOtherName"],
+        ["zoneName", "zoneOtherName"],
+    ] {
         for district in districts {
-            let matches = keys
-                .iter()
-                .any(|key| plain_place_name(&district.get(*key).map(json::to_text).unwrap_or_default()) == needle);
+            let matches = keys.iter().any(|key| {
+                plain_place_name(&district.get(*key).map(json::to_text).unwrap_or_default())
+                    == needle
+            });
             if matches {
                 return district.get("districtId").map(json::to_text);
             }

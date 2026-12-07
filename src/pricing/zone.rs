@@ -28,7 +28,7 @@ use crate::json;
 ///     cash_on_delivery: Money::egp(150_000),
 ///     ..Default::default()
 /// });
-/// assert_eq!(quote.total().unwrap().minor, 10_120);
+/// assert_eq!(quote.total().unwrap().minor, 9_120); // 60 + 10 extra kg + 10 COD + 14% VAT
 /// ```
 #[derive(Clone, Debug, PartialEq)]
 pub struct ZoneRateCard {
@@ -69,17 +69,24 @@ impl ZoneRateCard {
         let cod = parcel.cash_on_delivery.minor;
         let cod_above = (cod - minor(self.card.fee("cod_free_up_to"))).max(0);
         let insurance = if parcel.insure {
-            percent_of(parcel.declared_value.minor, self.card.fee("insurance_percent"))
+            percent_of(
+                parcel.declared_value.minor,
+                self.card.fee("insurance_percent"),
+            )
         } else {
             0
         };
         let mut lines = vec![
             ("shipping", minor(price)),
-            ("weight", minor(extra_kg as f64 * self.card.fee("extra_kg_fee"))),
+            (
+                "weight",
+                minor(extra_kg as f64 * self.card.fee("extra_kg_fee")),
+            ),
             (
                 "cod",
                 if cod > 0 {
-                    minor(self.card.fee("cod_fixed")) + percent_of(cod_above, self.card.fee("cod_percent"))
+                    minor(self.card.fee("cod_fixed"))
+                        + percent_of(cod_above, self.card.fee("cod_percent"))
                 } else {
                     0
                 },
@@ -108,7 +115,10 @@ impl ZoneRateCard {
 
     fn price_for(&self, parcel: &Parcel, zone: &str) -> Option<f64> {
         let rates = self.card.value.get("rates")?.as_object()?;
-        let by_kind = rates.values().next().is_some_and(|first| first.is_object() || first.is_array());
+        let by_kind = rates
+            .values()
+            .next()
+            .is_some_and(|first| first.is_object() || first.is_array());
         let row = if by_kind {
             rates.get(parcel.kind.as_str())?
         } else if parcel.kind.as_str() == "forward" {

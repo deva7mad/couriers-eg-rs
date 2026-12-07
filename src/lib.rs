@@ -59,22 +59,30 @@ mod types;
 mod webhook;
 
 pub use cache::{Cache, MemoryCache};
-pub use config::{CarrierSettings, Config, ConfigSettings, Environment, RoutingConfig, Sender, Settings};
+pub use config::{
+    CarrierSettings, Config, ConfigSettings, Environment, RoutingConfig, Sender, Settings,
+};
 pub use data::{
-    BookedShipment, Parcel, PickupRequest, PickupState, Quote, QuoteSource, ShipmentRequest, ShippingLabel,
-    TrackingUpdate,
+    BookedShipment, Parcel, PickupRequest, PickupState, Quote, QuoteSource, ShipmentRequest,
+    ShippingLabel, TrackingUpdate,
 };
 pub use error::{CarrierError, ErrorCode, Result};
-pub use http::{CallLogger, CarrierCall, CarrierHttp, CarrierRequest, CarrierResponse, NullCallLogger};
+pub use http::{
+    CallLogger, CarrierCall, CarrierHttp, CarrierRequest, CarrierResponse, NullCallLogger,
+};
 pub use learning::{StatusLearner, UnknownStatus, UnknownStatusSeen};
 pub use locale::{carrier_label, courier_label, quote_reason_label, Locale};
 pub use manager::{CarrierFactory, Couriers, CouriersBuilder};
 pub use money::{InvalidAmount, Money, DEFAULT_CURRENCY};
 pub use provider::{CarrierContext, SchedulesPickups, ShippingProvider};
 pub use redactor::Redactor;
-pub use routing::{cooldown_key, Candidate, CourierRouter, NoCarrierAvailable, RoutedBooking, Strategy};
+pub use routing::{
+    cooldown_key, Candidate, CourierRouter, NoCarrierAvailable, RoutedBooking, Strategy,
+};
 pub use template::Template;
-pub use types::{Carrier, Governorate, ParcelSize, PickupStatus, ShipmentKind, TrackingStatus, UnknownValue};
+pub use types::{
+    Carrier, Governorate, ParcelSize, PickupStatus, ShipmentKind, TrackingStatus, UnknownValue,
+};
 pub use webhook::{TrackingUpdated, WebhookRequest, WebhookResponse};
 
 /// `async_trait`, re-exported so your own carriers can implement [`ShippingProvider`] without

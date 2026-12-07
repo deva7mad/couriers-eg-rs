@@ -51,10 +51,9 @@ impl ErrorCode {
                 "The carrier didn’t answer. We keep retrying.",
                 "لم تستجب شركة الشحن. نواصل المحاولة.",
             ),
-            ErrorCode::CarrierRefused => (
-                "The carrier refused the booking.",
-                "رفضت شركة الشحن الحجز.",
-            ),
+            ErrorCode::CarrierRefused => {
+                ("The carrier refused the booking.", "رفضت شركة الشحن الحجز.")
+            }
             ErrorCode::CarrierNotConfigured => (
                 "This carrier isn’t set up for this environment yet.",
                 "شركة الشحن هذه غير مُعدّة لهذه البيئة بعد.",
@@ -63,10 +62,7 @@ impl ErrorCode {
                 "This carrier isn’t connected yet.",
                 "شركة الشحن هذه غير مربوطة بعد.",
             ),
-            ErrorCode::CarrierError => (
-                "The carrier returned an error.",
-                "أعادت شركة الشحن خطأ.",
-            ),
+            ErrorCode::CarrierError => ("The carrier returned an error.", "أعادت شركة الشحن خطأ."),
             ErrorCode::CarrierByHand => (
                 "This courier is booked by hand: there is no API to call.",
                 "شركة الشحن هذه تُحجز يدويًا: لا توجد واجهة لاستدعائها.",
@@ -75,10 +71,9 @@ impl ErrorCode {
                 "No carrier could take the parcel.",
                 "لم تتمكن أي شركة شحن من استلام الشحنة.",
             ),
-            ErrorCode::UnknownCarrier => (
-                "This carrier isn’t known.",
-                "شركة الشحن هذه غير معروفة.",
-            ),
+            ErrorCode::UnknownCarrier => {
+                ("This carrier isn’t known.", "شركة الشحن هذه غير معروفة.")
+            }
         };
         locale.pick(en, ar)
     }
@@ -174,7 +169,11 @@ impl CarrierError {
         )
     }
 
-    pub(crate) fn no_carrier_available(message: String, transient: bool, details: NoCarrierAvailable) -> Self {
+    pub(crate) fn no_carrier_available(
+        message: String,
+        transient: bool,
+        details: NoCarrierAvailable,
+    ) -> Self {
         Self {
             message,
             transient,
