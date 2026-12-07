@@ -1,0 +1,93 @@
+{
+    "_comment": "Made-up contract prices for the rate-card tests (the PHP package's tests/Fixtures/rate_cards.php, same numbers): the shape of each carrier's contract and its arithmetic, with invented numbers. Not anyone's real prices.",
+
+    "bosta": {
+        "rates": {
+            "forward": {"1": 60, "2": 65, "3": 70, "4": 80, "5": 90, "6": 95, "7": 100},
+            "rto": {"1": 50, "2": 55, "3": 60, "4": 70, "5": 80, "6": 85, "7": 90},
+            "exchange": {"1": 75, "2": 80, "3": 85, "4": 95, "5": 105, "6": 110, "7": 115},
+            "return_pickup": {"1": 70, "2": 75, "3": 80, "4": 90, "5": 100, "6": 105, "7": 110}
+        },
+        "fees": {
+            "size_small": 0, "size_medium": 0, "size_large": 4, "size_xl": 8, "size_white_bag": 12, "size_bulky": 80,
+            "max_weight_kg": 20,
+            "cod_free_up_to": 1500, "cod_percent": 1,
+            "insurance_percent": 0.5, "insurance_min": 4, "insurance_max": 12, "insurance_cover": 20000,
+            "open_fee": 6,
+            "vat_percent": 14
+        },
+        "zones": {
+            "cairo": "1", "giza": "1",
+            "alexandria": "2",
+            "qalyubia": "3", "monufia": "3", "sharqia": "3", "gharbia": "3", "dakahlia": "3", "damietta": "3",
+            "beheira": "3", "kafr_el_sheikh": "3", "port_said": "3", "ismailia": "3", "suez": "3",
+            "faiyum": "4", "beni_suef": "4", "minya": "4", "asyut": "4", "sohag": "4",
+            "qena": "5", "luxor": "5", "aswan": "5", "red_sea": "5", "matrouh": "5",
+            "new_valley": "7",
+            "north_sinai": "", "south_sinai": ""
+        },
+        "city_zones": [
+            {"zone": "2", "names": ["Borg El Arab", "برج العرب", "Obour", "العبور", "Badr", "بدر", "10th of Ramadan", "العاشر من رمضان", "Shorouk", "الشروق"]},
+            {"zone": "6", "names": ["North Coast", "الساحل الشمالي"]},
+            {"zone": "7", "names": ["Sharm El Sheikh", "شرم الشيخ"]}
+        ]
+    },
+
+    "jnt": {
+        "rates": {
+            "same_city": {"first_kg": 50, "extra_kg": 4},
+            "1": {"first_kg": 55, "extra_kg": 4},
+            "2": {"first_kg": 65, "extra_kg": 6},
+            "3": {"first_kg": 80, "extra_kg": 8},
+            "4": {"first_kg": 90, "extra_kg": 10}
+        },
+        "fees": {
+            "rto_percent": 90, "return_percent": 100, "exchange_percent": 190,
+            "cod_fixed": 4, "cod_fixed_up_to": 400, "cod_percent": 1, "cod_max": 25000,
+            "insurance_percent": 1, "insurance_cover": 25000,
+            "postal_percent": 10,
+            "vat_percent": 14
+        },
+        "zones": {
+            "cairo": "1", "giza": "1", "alexandria": "1",
+            "qalyubia": "2", "monufia": "2", "sharqia": "2", "gharbia": "2", "dakahlia": "2", "damietta": "2",
+            "beheira": "2", "kafr_el_sheikh": "2", "port_said": "2", "ismailia": "2", "suez": "2",
+            "faiyum": "3", "beni_suef": "3", "minya": "3", "asyut": "3", "sohag": "3",
+            "qena": "3", "luxor": "3", "aswan": "3", "red_sea": "3",
+            "matrouh": "4", "new_valley": "4", "north_sinai": "4", "south_sinai": "4"
+        },
+        "city_zones": [
+            {"zone": "same_city", "names": ["Talkha", "طلخا"]}
+        ]
+    },
+
+    "sideup": {
+        "rates": {
+            "pdc": {"cairo_giza": 80, "alexandria": 85, "canal": 85, "delta": 85, "central": 95, "upper": 110, "borders": 130, "red_sea": 110},
+            "jnt": {"cairo_giza": 75, "alexandria": 75, "canal": 75, "delta": 75, "central": 100, "upper": 125, "borders": 140, "red_sea": 160},
+            "fedex": {"cairo_giza": 78.5, "alexandria": 78.5, "canal": 78.5, "delta": 78.5, "central": 110, "upper": 120, "borders": 400, "red_sea": 135},
+            "aramex": {"cairo_giza": 90, "alexandria": 90, "canal": 90, "delta": 90, "central": 105, "upper": 150, "borders": 170, "red_sea": 150}
+        },
+        "fees": {
+            "cod_free_up_to": 1500, "cod_percent": 1,
+            "fedex_cod_free_up_to": 1000, "fedex_cod_min": 12,
+            "free_kg": 2, "extra_kg_fee": 8, "aramex_extra_kg_fee": 12,
+            "vat_percent": 14
+        },
+        "zones": {
+            "cairo": "cairo_giza", "giza": "cairo_giza",
+            "alexandria": "alexandria",
+            "ismailia": "canal", "port_said": "canal", "suez": "canal",
+            "qalyubia": "delta", "monufia": "delta", "sharqia": "delta", "gharbia": "delta", "dakahlia": "delta",
+            "damietta": "delta", "beheira": "delta", "kafr_el_sheikh": "delta",
+            "faiyum": "central", "beni_suef": "central", "minya": "central",
+            "asyut": "upper", "sohag": "upper", "qena": "upper", "luxor": "upper", "aswan": "upper",
+            "matrouh": "borders", "new_valley": "borders",
+            "red_sea": "red_sea", "south_sinai": "red_sea",
+            "north_sinai": ""
+        },
+        "city_zones": [
+            {"zone": "delta", "names": ["العياط", "الصف", "الحوامدية", "البدرشين", "كرداسة", "أطفيح"]}
+        ]
+    }
+}
