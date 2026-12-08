@@ -66,6 +66,12 @@ Every carrier status maps through an explicit table onto one `TrackingStatus` en
 cargo add couriers-eg
 ```
 
+TLS is rustls with the `ring` crypto provider by default. On a machine without a C compiler, use the pure-Rust provider instead (a pre-release crate):
+
+```bash
+cargo add couriers-eg --no-default-features --features rustcrypto
+```
+
 Each carrier has a `sandbox` and a `production` set of keys; `<CARRIER>_MODE` picks one, and only when the app says it runs in production.
 
 ```dotenv
@@ -433,7 +439,7 @@ impl ShippingProvider for AcmeProvider {
 <details>
 <summary><b>Bring your own HTTP client or cache</b></summary>
 
-The default client is `reqwest` on rustls with a pure-Rust crypto provider (no C compiler needed). Pass your own `reqwest::Client` with `.http_client(...)` to use another TLS backend or a proxy, and your own `Cache` (Redis, a table) with `.cache(...)` to share lookups and cooldowns between servers.
+The default client is `reqwest` on rustls with the `ring` provider (or the pure-Rust one with the `rustcrypto` feature). Pass your own `reqwest::Client` with `.http_client(...)` to use another TLS backend or a proxy, and your own `Cache` (Redis, a table) with `.cache(...)` to share lookups and cooldowns between servers.
 
 </details>
 

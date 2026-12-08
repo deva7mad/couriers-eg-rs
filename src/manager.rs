@@ -154,7 +154,22 @@ impl CouriersBuilder {
     }
 }
 
-/// A reqwest client on rustls with a pure-Rust crypto provider (RustCrypto) and the Mozilla roots.
+#[cfg(not(any(feature = "ring", feature = "rustcrypto")))]
+compile_error!(
+    "couriers-eg needs a TLS backend: enable the `ring` feature (default) or `rustcrypto`."
+);
+
+/// A reqwest client on rustls with the `ring` crypto provider and the Mozilla roots (the default).
+#[cfg(feature = "ring")]
+fn default_client() -> reqwest::Client {
+    reqwest::Client::builder()
+        .build()
+        .expect("couriers-eg: building the HTTP client failed")
+}
+
+/// A reqwest client on rustls with a pure-Rust crypto provider (RustCrypto) and the Mozilla roots,
+/// for targets without a C compiler. Opt in with `default-features = false, features = ["rustcrypto"]`.
+#[cfg(all(feature = "rustcrypto", not(feature = "ring")))]
 fn default_client() -> reqwest::Client {
     let mut roots = rustls::RootCertStore::empty();
     roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());

@@ -20,14 +20,21 @@ base64 = "0.22"
 chrono = { version = "0.4.31", default-features = false, features = ["now", "std", "serde"] }
 hmac = "0.12"
 md-5 = "0.10"
-reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls-manual-roots-no-provider"] }
-rustls = { version = "0.23", default-features = false, features = ["std", "tls12"] }
-rustls-rustcrypto = "0.0.2-alpha"
-webpki-roots = "0.26"
+reqwest = { version = "0.12", default-features = false, features = ["json"] }
+rustls = { version = "0.23", default-features = false, features = ["std", "tls12"], optional = true }
+rustls-rustcrypto = { version = "0.0.2-alpha", optional = true }
+webpki-roots = { version = "0.26", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 sha2 = "0.10"
 thiserror = "2"
+
+[features]
+default = ["ring"]
+# rustls with the `ring` crypto provider and the Mozilla roots: the standard choice (needs a C compiler to build)
+ring = ["reqwest/rustls-tls"]
+# rustls with the pure-Rust RustCrypto provider (pre-release): for targets without a C compiler
+rustcrypto = ["reqwest/rustls-tls-manual-roots-no-provider", "dep:rustls", "dep:rustls-rustcrypto", "dep:webpki-roots"]
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
