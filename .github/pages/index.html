@@ -119,6 +119,11 @@
       mermaid.initialize({ startOnLoad: false, theme: dark ? "dark" : "default", securityLevel: "strict" });
       await mermaid.run({ querySelector: "pre.mermaid" });
 
+      // jump to the linked heading only once images have their size, or the content shifts after the jump
+      await Promise.all([...main.querySelectorAll("img")].map((img) => img.complete ? null : new Promise((done) => {
+        img.addEventListener("load", done, { once: true });
+        img.addEventListener("error", done, { once: true });
+      })));
       if (location.hash) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
     })();
   </script>
