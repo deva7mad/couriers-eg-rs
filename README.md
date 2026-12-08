@@ -20,7 +20,8 @@
   <a href="#-config-only-carriers">Config-only carriers</a> ·
   <a href="#-status-learning">Status learning</a> ·
   <a href="#-carriers">Carriers</a> ·
-  <a href="#-extending">Extending</a>
+  <a href="#-extending">Extending</a> ·
+  <a href="#-questions-and-ideas">Questions</a>
 </p>
 
 ---
@@ -461,6 +462,16 @@ cargo test
 ```
 
 108 tests (doc-tests included) cover the carrier adapters against their carriers' documented payloads on mock servers, the rate-card arithmetic (the PHP package's fixture and expected piastres), routing, config-only carriers, webhooks and status learning. No test touches the network.
+
+## 💬 Questions and ideas
+
+Have a question, an idea, or a courier you'd like added? Start a thread in [GitHub Discussions](https://github.com/deva7mad/couriers-eg-rs/discussions):
+
+- [**Q&A**](https://github.com/deva7mad/couriers-eg-rs/discussions/categories/q-a) for how-to questions
+- [**Ideas**](https://github.com/deva7mad/couriers-eg-rs/discussions/categories/ideas) for new carriers or features
+- [**Show and tell**](https://github.com/deva7mad/couriers-eg-rs/discussions/categories/show-and-tell) if you've shipped something with it
+
+Found a bug? [Open an issue](https://github.com/deva7mad/couriers-eg-rs/issues/new).
 
 ## 📄 License
 
