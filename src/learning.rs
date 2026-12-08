@@ -266,7 +266,7 @@ impl StatusLearner {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .iter()
-            .filter(|row| carrier.map_or(true, |c| c == row.carrier))
+            .filter(|row| carrier.is_none_or(|c| c == row.carrier))
             .cloned()
             .map(|mut row| {
                 row.suggestion = Self::suggest(&row.code, row.note.as_deref());

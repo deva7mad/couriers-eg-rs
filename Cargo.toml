@@ -6,7 +6,6 @@ rust-version = "1.85"
 description = "Egyptian couriers (Bosta, J&T Express, SideUp, Fincart) behind one async interface: booking, labels, tracking, signed webhooks, contract rate cards, smart routing and config-only carriers."
 license = "MIT"
 repository = "https://github.com/deva7mad/couriers-eg-rs"
-homepage = "https://github.com/deva7mad/couriers-eg-rs"
 documentation = "https://docs.rs/couriers-eg"
 readme = "README.md"
 authors = ["Ahmad Elkenany"]

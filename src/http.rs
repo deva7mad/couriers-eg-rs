@@ -42,7 +42,7 @@ pub struct CarrierCall {
 impl CarrierCall {
     /// The carrier didn't answer or answered 4xx/5xx.
     pub fn failed(&self) -> bool {
-        self.error.is_some() || self.status_code.map_or(true, |status| status >= 400)
+        self.error.is_some() || self.status_code.is_none_or(|status| status >= 400)
     }
 }
 
@@ -442,9 +442,9 @@ fn find_tag(text: &str, name: &str) -> Option<usize> {
             .unwrap_or(tag.len());
         let tag_name = &tag[..tag_name_end];
         let local = tag_name.rsplit(':').next().unwrap_or(tag_name);
-        let prefix_ok = tag_name.split_once(':').map_or(true, |(ns, _)| {
-            ns.chars().all(|c| c.is_alphanumeric() || c == '_')
-        });
+        let prefix_ok = tag_name
+            .split_once(':')
+            .is_none_or(|(ns, _)| ns.chars().all(|c| c.is_alphanumeric() || c == '_'));
         if local == name && prefix_ok && !tag_name.starts_with('/') {
             let close = tag.find('>')?;
             return Some(tag_start + close + 1);

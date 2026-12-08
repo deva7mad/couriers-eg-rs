@@ -682,8 +682,8 @@ impl SchedulesPickups for BostaProvider {
         });
         let body = json::filter_object(body.as_object().cloned().unwrap_or_default(), |v| {
             json::filled(v)
-                && v.as_array().map_or(true, |a| !a.is_empty())
-                && v.as_object().map_or(true, |o| !o.is_empty())
+                && v.as_array().is_none_or(|a| !a.is_empty())
+                && v.as_object().is_none_or(|o| !o.is_empty())
         });
         let response = self
             .ctx
