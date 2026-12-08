@@ -27,9 +27,9 @@ jobs:
       - run: cargo build --examples --no-default-features --features ${{ matrix.tls }}
 
   msrv:
-    name: msrv (1.75)
+    name: msrv (1.85)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@1.75
+      - uses: dtolnay/rust-toolchain@1.85
       - run: cargo check --locked

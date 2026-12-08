@@ -5,7 +5,7 @@
 <p align="center">
   <a href="https://crates.io/crates/couriers-eg"><img src="https://img.shields.io/crates/v/couriers-eg?style=flat-square&label=crates.io&color=ff7a45" alt="Latest version"></a>
   <a href="https://docs.rs/couriers-eg"><img src="https://img.shields.io/docsrs/couriers-eg?style=flat-square&label=docs.rs&color=132f4c" alt="Documentation"></a>
-  <img src="https://img.shields.io/badge/rust-1.75%2B-b7410e?style=flat-square" alt="Rust 1.75+">
+  <img src="https://img.shields.io/badge/rust-1.85%2B-b7410e?style=flat-square" alt="Rust 1.85+">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-0b7a4b?style=flat-square" alt="License: MIT"></a>
 </p>
 
