@@ -80,7 +80,9 @@
 
       // headings: GitHub-style ids, so the README's own anchor links work
       const seen = {};
+      // (headings written as raw HTML, like the ones in the highlights table, get no id on GitHub either)
       main.querySelectorAll("h1, h2, h3, h4").forEach((h) => {
+        if (h.closest("table")) return;
         let id = slug(h.textContent);
         seen[id] = (seen[id] ?? -1) + 1;
         if (seen[id]) id += "-" + seen[id];
